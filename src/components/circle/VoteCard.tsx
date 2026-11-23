@@ -9,7 +9,7 @@ import { voteOptions } from "@/lib/mock/circle";
 import { useOpenMembership } from "./useOpenMembership";
 
 export function VoteCard() {
-  const { state, update } = usePreview();
+  const { state, vote: saveVote } = usePreview();
   const { toast } = useOverlay();
   const openMembership = useOpenMembership();
 
@@ -18,8 +18,8 @@ export function VoteCard() {
       openMembership();
       return;
     }
-    update((prev) => ({ ...prev, vote: id }));
-    toast("Your little say is saved in this preview.");
+    void saveVote(id);
+    toast("Your little say is saved.");
   };
 
   return (
@@ -51,7 +51,7 @@ export function VoteCard() {
       <div className="vote-note">
         <Icon name={state.circle ? "check" : "circle"} />
         {state.vote
-          ? "Your choice is saved in this preview"
+          ? "Your choice is saved"
           : state.circle
             ? "Your Circle, your say"
             : "A little perk of Soo’s Circle"}

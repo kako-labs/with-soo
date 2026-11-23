@@ -6,17 +6,14 @@ import { usePreview } from "@/lib/preview-state";
 import { useOverlay } from "@/components/ui/Overlay";
 
 export function useToggleLike() {
-  const { state, update } = usePreview();
+  const { state, like } = usePreview();
   const { toast } = useOverlay();
   return useCallback(
     (id: string) => {
       const liked = !state.likes.includes(id);
-      update((prev) => ({
-        ...prev,
-        likes: prev.likes.includes(id) ? prev.likes.filter((x) => x !== id) : [...prev.likes, id],
-      }));
+      void like(id);
       if (liked) toast("A little love, sent.");
     },
-    [state.likes, update, toast],
+    [state.likes, like, toast],
   );
 }

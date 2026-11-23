@@ -1,13 +1,14 @@
 "use client";
 
-// SOO 화면: 반응 요청 목록 → 팬의 처음/지금 사진 → 반응 쓰고 보내기.
+// SOO 화면: 반응 요청 목록(DB의 모든 팬 + 가상 팬) → 팬의 처음/지금 사진 → 반응 쓰고 보내기.
 // (11/23 정리: 다음 영상 리뷰 초안·스토리보드·메모 내려받기는 뺐다)
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Icon } from "@/components/ui/Icon";
 import { useOverlay } from "@/components/ui/Overlay";
 import { usePreview } from "@/lib/preview-state";
-import { experienceRecords } from "@/lib/records";
+import { loadCreatorQueue } from "@/server/actions";
+import type { StudioRecord } from "@/lib/types";
 
 // 화면을 떠났다 돌아와도 선택한 사람을 기억한다 (모듈 변수)
 const memory: { person: string } = { person: "helen" };
@@ -17,7 +18,15 @@ const SAMPLE_REPLY = "You came back and made this your own. I love seeing that l
 /* eslint-disable @next/next/no-img-element -- 시안과 같은 <img> */
 export function StudioView() {
   const router = useRouter();
-  const { state, update } = usePreview();
+  const { reply } = usePreview();
+  const [queue, setQueue] = useState<{ records: StudioRecord[]; replies: Record<string, string> } | null>(null);
+
+  useEffect(() => {
+    loadCreatorQueue()
+      .then(setQueue)
+      .catch(() => setQueue({ records: [], replies: {} }));
+  }, []);
+  const replies = queue?.replies ?? {};
   const { toast } = useOverlay();
 
   const [personId, setPersonState] = useState(memory.person);
@@ -33,31 +42,34 @@ export function StudioView() {
     setReplyDraft(null);
   };
 
-  const records = experienceRecords(state);
-  const personal = records.filter((s) => s.request);
+  const personal = queue?.records ?? [];
   const studioPerson = personal.some((s) => s.id === personId) ? personId : personal[0]?.id;
   const person = personal.find((s) => s.id === studioPerson);
 
   const replyText =
-    person && replyDraft?.id === person.id ? replyDraft.text : (person && state.creatorReplies?.[person.id]) || "";
+    person && replyDraft?.id === person.id ? replyDraft.text : (person && replies[person.id]) || "";
 
-  const keepReply = (id: string) => {
+  const keepReply = async (id: string) => {
     const text = replyText.trim();
     if (!text) {
       document.getElementById("creator-reply")?.focus();
       toast("Add a little response first.");
       return;
     }
-    update((prev) => ({ ...prev, creatorReplies: { ...prev.creatorReplies, [id]: text } }));
+    if (!(await reply(id, text))) {
+      toast("The reply could not be sent. Please try again.");
+      return;
+    }
+    setQueue((q) => (q ? { ...q, replies: { ...q.replies, [id]: text } } : q));
     setReplyDraft(null);
-    toast("Reply sent to the fan’s story (saved on this device).");
+    toast("Reply sent. The fan sees it on their map and in notifications.");
   };
 
   return (
     <>
       <div className="studio-heading">
         <div>
-          <span className="eyebrow">CREATOR PREVIEW · FICTIONAL QUEUE</span>
+          <span className="eyebrow">CREATOR PREVIEW · DEMO</span>
           <h1>
             A little care.
             <br />
@@ -84,16 +96,16 @@ export function StudioView() {
                 <span>
                   <strong>{s.author}</strong>
                   <small>{s.changed ? "Came back for another try" : "A first little beginning"}</small>
-                  <small>{state.creatorReplies?.[s.id] ? "Replied" : "Waiting for your reply"}</small>
+                  <small>{replies[s.id] ? "Replied" : "Waiting for your reply"}</small>
                 </span>
               </button>
             ))}
-            <p>Demo workspace. No real creator account or service queue is connected.</p>
+            <p>{queue && !personal.length ? "No reaction requests yet." : "Demo creator account. Sample fans are mixed in."}</p>
           </aside>
           {person ? (
             <section className="reply-workspace">
               <div className="workspace-person">
-                <span className="eyebrow">{person.author === "You" ? "YOUR STORY" : `${person.author.toUpperCase()}’S STORY`}</span>
+                <span className="eyebrow">{`${person.author.toUpperCase()}’S STORY`}</span>
                 <h2>{person.changed ? "Notice what changed." : "A little courage, seen."}</h2>
                 <span className="privacy-chip">
                   {person.visibility === "private" ? (

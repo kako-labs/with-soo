@@ -10,13 +10,12 @@ import { useOverlay } from "@/components/ui/Overlay";
 import { useOpenMembership } from "@/components/circle/useOpenMembership";
 import { usePreview } from "@/lib/preview-state";
 import { challenges } from "@/lib/mock/challenges";
-import type { Submission } from "@/lib/types";
 import { reactionsLeft, REACTIONS_PER_MONTH } from "@/lib/records";
 import {
   composeAdvance, emptyDraft, getCompose, revokeMedia, setCompose, setDraft, snapReview,
   STATUS_KEEP, useCompose, type ComposeStep, type SelectedMedia,
 } from "./store";
-import { prepareImage } from "./prepareImage";
+import { prepareImage, uploadImage } from "./prepareImage";
 
 /** 시안 composeCameraIcon (스프라이트가 아닌 인라인 SVG) */
 export function CameraIcon() {
@@ -329,7 +328,7 @@ export function ComposeBody() {
         </label>
         <div className="compose-preview-note">
           <Icon name="lock" />
-          This preview saves on this device. Nothing is uploaded or sent to Soo.
+          Saved to your story. Only what you choose here is shared.
         </div>
       </section>
       <p className="form-error compose-error" id="form-error" role="alert">
@@ -341,7 +340,7 @@ export function ComposeBody() {
 
 export function ComposeFooter() {
   const s = useCompose();
-  const { state, update } = usePreview();
+  const { state, addSubmission } = usePreview();
   const { openModal, closeModal, toast, setCloseBlocked } = useOverlay();
 
   function back() {
@@ -358,33 +357,22 @@ export function ComposeFooter() {
   async function saveMoment() {
     const { draft, media, challengeId } = getCompose();
     if (!media) return;
-    let image = "";
-    if (media.sample) image = media.url;
-    else if (media.type.startsWith("image") && media.file) image = await prepareImage(media.file);
-    // 같은 도전에 올린 내 이전 기록이 있으면 자동으로 이어 준다 (재도전)
-    const parent = state.submissions.find((x) => x.challenge === challengeId);
-    const submission: Submission = {
-      id: "moment-" + Date.now(),
+    // 샘플 사진은 그대로, 내 사진은 줄여서 서버에 올린다
+    const image = media.sample || !media.file ? media.url : await uploadImage(await prepareImage(media.file));
+    // 이 도전의 첫 기록이면 새 스탬프 (재도전 연결은 서버가 한다)
+    const newStamp = !state.submissions.some((x) => x.challenge === challengeId);
+    const submission = await addSubmission({
       challenge: challengeId,
-      title: draft.title.trim() || (challenges[challengeId] ?? challenges.comfort).short,
       note: draft.note.trim(),
       privacy: draft.privacy,
       youtube: draft.youtube,
       request: state.circle && draft.request && reactionsLeft(state) > 0,
       image,
       filename: media.name,
-      path: draft.path || "soo",
-      parentId: parent?.id || "",
-      createdAt: Date.now(),
-    };
-    // 이 도전의 첫 기록이면 새 스탬프
-    const newStamp = !parent;
-    const ok = update((prev) => ({ ...prev, submissions: [submission, ...prev.submissions] }));
-    if (!ok) {
-      toast("Your browser could not save this preview. You can still explore.");
-      setCompose({
-        error: "This device could not save the preview. Your photo and words are still here; no moment was saved.",
-      });
+    });
+    if (!submission) {
+      toast("Your moment could not be saved. Please try again.");
+      setCompose({ error: "Your moment could not be saved. Your photo and words are still here." });
       return;
     }
     const priv = draft.privacy === "private";
@@ -395,7 +383,7 @@ export function ComposeFooter() {
           <div className="success-flower"><Flower /></div>
           <h3>You made a little room<br />for yourself.</h3>
           <p>
-            Your moment is saved in this browser’s preview. {submission.request ? "Your reaction request is included. " : ""}Nothing has been uploaded or sent to Soo.
+            Your moment is saved to your story. {submission.request ? "Soo will see it and react within 7 days." : ""}
           </p>
           <div className="meta-chips" style={{ justifyContent: "center" }}>
             <span className="meta-chip">

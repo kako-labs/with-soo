@@ -71,8 +71,8 @@ export interface Submission {
   filename: string;
   path: PathKind;
   parentId: string;
-  /** 올린 시각(ms). 예전 기록에는 없을 수 있다 → submittedAt()으로 읽는다 */
-  createdAt?: number;
+  /** 올린 시각(ms) */
+  createdAt: number;
 }
 
 /** Studio(크리에이터 화면)에서 보는 팬 기록 */
@@ -93,15 +93,12 @@ export interface StudioRecord {
   sourceId?: string;
 }
 
-/** 브라우저에 저장하는 미리보기 상태 (시안의 localStorage 상태와 같은 모양) */
+/** 지금 사용자의 화면 상태 (서버 DB에서 읽음: src/server/actions.ts loadState) */
 export interface PreviewState {
   circle: boolean;
   likes: string[];
-  saved: ChallengeId[];
   vote: string;
   submissions: Submission[];
-  journal: string;
+  /** SOO 반응. 키는 "local:<내 기록 id>" 또는 가상 팬 기록 id */
   creatorReplies: Record<string, string>;
-  reviewDraft: string[];
-  reviewSelection: string[];
 }

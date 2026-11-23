@@ -43,12 +43,12 @@ function MembershipBody() {
 }
 
 function MembershipFooter({ fromSubmit }: { fromSubmit: boolean }) {
-  const { state, update } = usePreview();
+  const { state, joinCircle } = usePreview();
   const { closeModal, toast } = useOverlay();
   const openCompose = useOpenCompose();
 
   const activate = () => {
-    update((prev) => ({ ...prev, circle: true }));
+    void joinCircle();
     // 올리기 화면에서 왔으면 올리기 시트로 돌아간다 (초안은 올리기 담당이 보관)
     if (fromSubmit) openCompose();
     else {

@@ -39,3 +39,7 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# 로컬 DB(PGlite)·올린 사진
+/.data
+!.env.example
