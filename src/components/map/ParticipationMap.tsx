@@ -70,7 +70,7 @@ function momentsFor(stories: MapStory[], week: number): Moment[] {
 const pct = (v: number, total: number) => `${(v / total) * 100}%`;
 const nodeColor = (color: string) => ({ "--node-color": color }) as CSSProperties;
 
-type Detail = { kind: "moment"; key: string } | { kind: "retry"; id: string } | null;
+type Detail = { kind: "moment"; key: string } | null;
 
 const PAPER_NODE = (
   <span className="paper-node">
@@ -227,7 +227,6 @@ function MapContent({ embedded, root }: { embedded: boolean; root: ShadowRoot })
 
   const current = detail?.kind === "moment" ? all.find((a) => a.key === detail.key) : undefined;
   const thread = current ? all.filter((a) => a.s.id === current.s.id) : [];
-  const retryStory = detail?.kind === "retry" ? stories.find((s) => s.id === detail.id) || stories[0] : undefined;
 
   const filterButton = (id: Filter, label: ReactNode) => (
     <button
@@ -404,7 +403,7 @@ function MapContent({ embedded, root }: { embedded: boolean; root: ShadowRoot })
               <strong>That’s a story worth keeping.</strong>
             </p>
           </div>
-          <button id="next-try" onClick={() => openRetry(selected?.split("-")[0] || "chicken")}>
+          <button id="next-try" onClick={() => openRetry(all.find((m) => m.key === selected)?.s.id ?? "rice")}>
             Make another memory <span>+</span>
           </button>
         </section>
@@ -474,31 +473,6 @@ function MapContent({ embedded, root }: { embedded: boolean; root: ShadowRoot })
                   A fictional participant story. Reference photos may be reused. Nothing has been uploaded or sent to
                   Soo.
                 </p>
-              </div>
-            </>
-          )}
-          {retryStory && (
-            <>
-              <div className="detail-head">
-                <span>YOUR NEXT LITTLE BEGINNING</span>
-                <button className="close" aria-label="Close moment" onClick={closeDetail}>
-                  ×
-                </button>
-              </div>
-              <div className="detail-body">
-                <span className="detail-date">{retryStory.title.toUpperCase()}</span>
-                <h2 className="retry-heading" id="story-title">
-                  One more dot.
-                  <br />A little more you.
-                </h2>
-                <p className="detail-note">
-                  Your next attempt would join the earlier moments on this same thread. This challenge stays open when
-                  Soo posts something new.
-                </p>
-                <p className="retry-notice">This is a design preview. No new attempt is saved or uploaded here.</p>
-                <Link className="detail-action" href="/" onClick={closeDetail}>
-                  Explore the participation flow
-                </Link>
               </div>
             </>
           )}

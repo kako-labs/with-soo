@@ -10,7 +10,7 @@ import { usePreview } from "@/lib/preview-state";
 import { experienceRecords } from "@/lib/records";
 
 // 화면을 떠났다 돌아와도 선택한 사람을 기억한다 (모듈 변수)
-const memory: { person: string } = { person: "olivia" };
+const memory: { person: string } = { person: "helen" };
 
 const SAMPLE_REPLY = "You came back and made this your own. I love seeing that little bit of confidence grow.";
 
@@ -99,7 +99,7 @@ export function StudioView() {
                   {person.visibility === "private" ? (
                     <>
                       <Icon name="lock" />
-                      Soo-only submission
+                      Private · asked for a reaction
                     </>
                   ) : (
                     <>

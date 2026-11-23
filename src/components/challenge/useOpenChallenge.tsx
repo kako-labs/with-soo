@@ -74,7 +74,7 @@ function DetailBody({ id }: { id: ChallengeId }) {
         ))}
       </div>
       {hasShopLinks ? (
-        <p className="shop-disclosure">Shop links are affiliate links. A small share may support Soo.</p>
+        <p className="shop-disclosure">Sample shop links. With a partner code, a small share could support Soo.</p>
       ) : null}
 
       <h4 className="detail-subtitle">Keep it simple</h4>

@@ -11,6 +11,7 @@ import { useOpenMembership } from "@/components/circle/useOpenMembership";
 import { usePreview } from "@/lib/preview-state";
 import { challenges } from "@/lib/mock/challenges";
 import type { Submission } from "@/lib/types";
+import { reactionsLeft, REACTIONS_PER_MONTH } from "@/lib/records";
 import {
   composeAdvance, emptyDraft, getCompose, revokeMedia, setCompose, setDraft, snapReview,
   STATUS_KEEP, useCompose, type ComposeStep, type SelectedMedia,
@@ -32,13 +33,10 @@ const STEPS: { n: ComposeStep; label: string }[] = [
   { n: 2, label: "Share" },
 ];
 
-const isVideo = (m: SelectedMedia | null) => !!m?.type.startsWith("video");
-
 function selectedFileText(m: SelectedMedia | null) {
   if (!m) return "";
   if (m.sample) return "Sample photo · just exploring";
   if (m.source === "camera") return "Camera photo ready";
-  if (isVideo(m)) return "Video selected · only its details remain after reload";
   return "Photo selected";
 }
 
@@ -59,7 +57,7 @@ function mediaFailed(sel: SelectedMedia) {
 
 /** 새 사진/영상을 미리보기로 (시안 composePreview) */
 function showMedia(media: SelectedMedia) {
-  setCompose({ media, ready: isVideo(media), mediaError: false, error: "", captureStatus: STATUS_KEEP });
+  setCompose({ media, ready: false, mediaError: false, error: "", captureStatus: STATUS_KEEP });
   snapReview();
 }
 
@@ -68,12 +66,8 @@ function MiniReview() {
   if (!s.media) return <div className="compose-mini-review" />;
   return (
     <div className="compose-mini-review">
-      {isVideo(s.media) ? (
-        <span className="compose-video-chip"><Icon name="play" /></span>
-      ) : (
-        // eslint-disable-next-line @next/next/no-img-element -- blob/data URL 미리보기
-        <img alt="Your chosen photo" src={s.media.url} />
-      )}
+      {/* eslint-disable-next-line @next/next/no-img-element -- blob/data URL 미리보기 */}
+      <img alt="Your chosen photo" src={s.media.url} />
       <span>
         <strong>{s.review.title || "Your little moment"}</strong>
         <small>{s.review.note || "A little moment, worth keeping."}</small>
@@ -89,7 +83,8 @@ export function ComposeBody() {
   const cameraRef = useRef<HTMLInputElement>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const c = challenges[s.challengeId] ?? challenges.comfort;
-  const available = state.circle && !state.submissions.some((x) => x.request);
+  const left = reactionsLeft(state);
+  const available = state.circle && left > 0;
   const { draft, media } = s;
 
   // 단계가 바뀌면 맨 위로 (시안 modal.scrollTop=0)
@@ -114,13 +109,14 @@ export function ComposeBody() {
   function chooseMedia(e: ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
     if (!file) return;
-    const valid = /^(image\/(jpeg|png|webp)|video\/(mp4|quicktime|webm))$/.test(file.type);
+    // 11/23 회의: 사진 한 장만 (영상 없음)
+    const valid = /^image\/(jpeg|png|webp)$/.test(file.type);
     if (!valid) {
-      setCompose({ error: "Please choose a JPG, PNG, WebP, MP4, MOV, or WebM file." });
+      setCompose({ error: "Please choose a JPG, PNG, or WebP photo." });
       return;
     }
     if (file.size > 30 * 1024 * 1024) {
-      setCompose({ error: "Please choose a smaller moment: 30 MB or less." });
+      setCompose({ error: "Please choose a smaller photo: 30 MB or less." });
       return;
     }
     revokeMedia(getCompose().media);
@@ -151,7 +147,7 @@ export function ComposeBody() {
   function samplePhoto() {
     if (getCompose().busy) return;
     revokeMedia(getCompose().media);
-    showMedia({ name: "A sample comfort bowl.jpg", type: "image/jpeg", url: c.cover, sample: true });
+    showMedia({ name: `Sample · ${c.short}.jpg`, type: "image/jpeg", url: c.cover, sample: true });
   }
 
   function joinFromSubmit() {
@@ -189,23 +185,20 @@ export function ComposeBody() {
           className={`compose-photo${media ? " has-photo" : ""}${s.mediaError ? " media-error" : ""}`}
           id="upload-zone"
         >
-          {media &&
-            (isVideo(media) ? (
-              <video key={media.url} className="upload-preview" src={media.url} controls playsInline muted />
-            ) : (
-              // eslint-disable-next-line @next/next/no-img-element -- blob/data URL 미리보기
-              <img
-                key={media.url}
-                className="upload-preview"
-                alt="Your selected photo"
-                src={media.url}
-                onLoad={() => mediaLoaded(media)}
-                onError={() => mediaFailed(media)}
-              />
-            ))}
+          {media && (
+            // eslint-disable-next-line @next/next/no-img-element -- blob/data URL 미리보기
+            <img
+              key={media.url}
+              className="upload-preview"
+              alt="Your selected photo"
+              src={media.url}
+              onLoad={() => mediaLoaded(media)}
+              onError={() => mediaFailed(media)}
+            />
+          )}
           <span className="compose-camera-icon"><CameraIcon /></span>
           <strong>{media ? "Your little moment is ready." : "Your version belongs here."}</strong>
-          <small>A photo or a short clip · Up to 30 MB</small>
+          <small>One photo · Up to 30 MB</small>
         </div>
         <input
           ref={cameraRef}
@@ -222,8 +215,8 @@ export function ComposeBody() {
           className="compose-file-input"
           type="file"
           id="moment-file"
-          accept="image/jpeg,image/png,image/webp,video/mp4,video/quicktime,video/webm"
-          aria-label="Choose a photo or video from your library"
+          accept="image/jpeg,image/png,image/webp"
+          aria-label="Choose a photo from your library"
           onChange={chooseMedia}
         />
         <div className="compose-media-buttons">
@@ -236,7 +229,7 @@ export function ComposeBody() {
           <button type="button" data-compose="library" onClick={() => pick(fileRef.current)}>
             <Icon name="upload" />
             <span>
-              Photo library<small>Photos &amp; short clips</small>
+              Photo library<small>Choose one photo</small>
             </span>
           </button>
         </div>
@@ -281,7 +274,7 @@ export function ComposeBody() {
           />
           <Icon name="lock" />
           <span>
-            <strong>Just me and Soo</strong>
+            <strong>Just me</strong>
             <small>Your own little corner</small>
           </span>
         </label>
@@ -321,9 +314,9 @@ export function ComposeBody() {
           <span>
             {state.circle
               ? available
-                ? "Include my personal-reaction request in this preview."
-                : "My sample personal-reaction request is already used."
-              : "A personal reaction is a Circle benefit."}
+                ? `Ask Soo to see it and react. ${left} of ${REACTIONS_PER_MONTH} left this month.`
+                : "You’ve used both reactions this month. New ones open next month."
+              : "Want Soo to see it and react? That’s a Circle benefit."}
             {!state.circle && (
               <>
                 {" "}
@@ -377,12 +370,15 @@ export function ComposeFooter() {
       note: draft.note.trim(),
       privacy: draft.privacy,
       youtube: draft.youtube,
-      request: state.circle && draft.request && !state.submissions.some((x) => x.request),
+      request: state.circle && draft.request && reactionsLeft(state) > 0,
       image,
       filename: media.name,
       path: draft.path || "soo",
       parentId: parent?.id || "",
+      createdAt: Date.now(),
     };
+    // 이 도전의 첫 기록이면 새 스탬프
+    const newStamp = !parent;
     const ok = update((prev) => ({ ...prev, submissions: [submission, ...prev.submissions] }));
     if (!ok) {
       toast("Your browser could not save this preview. You can still explore.");
@@ -399,12 +395,16 @@ export function ComposeFooter() {
           <div className="success-flower"><Flower /></div>
           <h3>You made a little room<br />for yourself.</h3>
           <p>
-            Your moment is saved in this browser’s preview. {submission.request ? "Your sample reaction request is included. " : ""}Nothing has been uploaded or sent to Soo.
+            Your moment is saved in this browser’s preview. {submission.request ? "Your reaction request is included. " : ""}Nothing has been uploaded or sent to Soo.
           </p>
           <div className="meta-chips" style={{ justifyContent: "center" }}>
             <span className="meta-chip">
               <Icon name={priv ? "lock" : "people"} />
-              {priv ? "Just me and Soo" : "Shared with the table"}
+              {priv ? (submission.request ? "Just me and Soo" : "Just me") : "Shared with the table"}
+            </span>
+            <span className="meta-chip">
+              <Icon name="check" />
+              {newStamp ? `New stamp · ${challenges[challengeId]?.short ?? "A little moment"}` : "Another try on this stamp"}
             </span>
             {draft.youtube ? <span className="meta-chip">Video-review permission selected</span> : null}
           </div>

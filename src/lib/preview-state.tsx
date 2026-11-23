@@ -59,7 +59,17 @@ export function PreviewStateProvider({ children }: { children: ReactNode }) {
     stateRef.current = state;
   }, [state]);
 
+  const loadedRef = useRef(false);
+  useEffect(() => {
+    loadedRef.current = hydrated;
+  }, [hydrated]);
+
   const update = useCallback((change: (prev: PreviewState) => PreviewState) => {
+    // 아직 localStorage를 읽기 전이면 먼저 읽는다 (빈 상태로 덮어쓰지 않게)
+    if (!loadedRef.current) {
+      stateRef.current = load();
+      loadedRef.current = true;
+    }
     const next = change(stateRef.current);
     try {
       localStorage.setItem(KEY, JSON.stringify(next));

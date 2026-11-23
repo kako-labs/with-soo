@@ -9,6 +9,7 @@ import { posts } from "@/lib/mock/community";
 import { usePreview } from "@/lib/preview-state";
 import { useOpenChallenge } from "@/components/challenge/useOpenChallenge";
 import { PostCard } from "./PostCard";
+import { dayLabel, submittedAt } from "@/lib/records";
 
 /* eslint-disable @next/next/no-img-element */
 
@@ -66,7 +67,7 @@ export function TogetherView() {
                     <div className="moment-author">
                       <span className="avatar olive">O</span>
                       <strong>You</strong>
-                      <span>Today</span>
+                      <span>{dayLabel(submittedAt(s))}</span>
                     </div>
                     <p className="moment-title">{s.note || s.title}</p>
                   </div>

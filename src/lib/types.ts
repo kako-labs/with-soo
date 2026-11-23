@@ -71,6 +71,8 @@ export interface Submission {
   filename: string;
   path: PathKind;
   parentId: string;
+  /** 올린 시각(ms). 예전 기록에는 없을 수 있다 → submittedAt()으로 읽는다 */
+  createdAt?: number;
 }
 
 /** Studio(크리에이터 화면)에서 보는 팬 기록 */

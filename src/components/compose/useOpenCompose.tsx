@@ -25,7 +25,7 @@ export function useOpenCompose() {
         challengeId,
         draft,
         step,
-        ready: !!s.media?.type.startsWith("video"),
+        ready: false, // 사진이 다시 그려지면서 onLoad에서 true가 된다
         busy: false,
         mediaError: false,
         error: "",

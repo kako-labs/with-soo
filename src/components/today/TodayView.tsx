@@ -49,7 +49,7 @@ export function TodayView() {
             <br />
             <em>A little of yours.</em>
           </h1>
-          <p>One kitchen story. So many ways to make it your own.</p>
+          <p>One little thing from Soo’s day. So many ways to make it your own.</p>
         </div>
       </div>
 
