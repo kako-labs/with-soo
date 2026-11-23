@@ -1,0 +1,87 @@
+"use client";
+
+// 미리보기 상태(좋아요·저장·투표·내 기록·저널·Circle 등).
+// 지금은 시안처럼 브라우저 localStorage에 저장한다.
+// 나중에 DB로 옮길 때 이 파일의 update 함수들을 서버 액션 호출로 바꾸면 된다.
+
+import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
+import type { PreviewState } from "@/lib/types";
+
+const KEY = "with-soo-preview-v1";
+
+export const defaultPreviewState = (): PreviewState => ({
+  circle: false,
+  likes: [],
+  saved: [],
+  vote: "",
+  submissions: [],
+  journal: "",
+  creatorReplies: {},
+  reviewDraft: [],
+  reviewSelection: [],
+});
+
+function load(): PreviewState {
+  try {
+    return { ...defaultPreviewState(), ...JSON.parse(localStorage.getItem(KEY) || "{}") };
+  } catch {
+    return defaultPreviewState();
+  }
+}
+
+interface PreviewContextValue {
+  state: PreviewState;
+  /** 처음 렌더(서버)에서는 false. localStorage를 읽은 뒤 true. */
+  hydrated: boolean;
+  /**
+   * 상태를 바꾸고 저장한다. 저장에 실패하면(용량 초과 등) 바꾸지 않고 false를 돌려준다.
+   */
+  update: (change: (prev: PreviewState) => PreviewState) => boolean;
+  reset: () => void;
+}
+
+const PreviewContext = createContext<PreviewContextValue | null>(null);
+
+export function PreviewStateProvider({ children }: { children: ReactNode }) {
+  const [state, setState] = useState<PreviewState>(defaultPreviewState);
+  const [hydrated, setHydrated] = useState(false);
+
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- localStorage는 브라우저에서만 읽을 수 있다
+    setState(load());
+    setHydrated(true);
+  }, []);
+
+  const update = useCallback((change: (prev: PreviewState) => PreviewState) => {
+    let ok = true;
+    setState((prev) => {
+      const next = change(prev);
+      try {
+        localStorage.setItem(KEY, JSON.stringify(next));
+        return next;
+      } catch {
+        ok = false;
+        return prev;
+      }
+    });
+    return ok;
+  }, []);
+
+  const reset = useCallback(() => {
+    try {
+      localStorage.removeItem(KEY);
+    } catch {
+      /* 무시 */
+    }
+    setState(defaultPreviewState());
+  }, []);
+
+  const value = useMemo(() => ({ state, hydrated, update, reset }), [state, hydrated, update, reset]);
+  return <PreviewContext.Provider value={value}>{children}</PreviewContext.Provider>;
+}
+
+export function usePreview(): PreviewContextValue {
+  const ctx = useContext(PreviewContext);
+  if (!ctx) throw new Error("usePreview must be used inside PreviewStateProvider");
+  return ctx;
+}

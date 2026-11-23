@@ -1,0 +1,34 @@
+import type { Metadata, Viewport } from "next";
+import "@/styles/fonts.css";
+import "@/styles/styles.css";
+import "@/styles/experience.css";
+import "@/styles/mobile-compose.css";
+import { IconSprite } from "@/components/ui/Icon";
+import { OverlayProvider } from "@/components/ui/Overlay";
+import { PreviewStateProvider } from "@/lib/preview-state";
+import { AppShell } from "@/components/shell/AppShell";
+
+export const metadata: Metadata = {
+  title: { default: "with soo — A little more together", template: "%s — with soo" },
+  description: "Do a little of life with Soo. Try her everyday challenges, share your own take, and make a moment together.",
+};
+
+export const viewport: Viewport = { themeColor: "#6a579b" };
+
+export default function RootLayout({ children }: LayoutProps<"/">) {
+  return (
+    <html lang="en">
+      <body>
+        <a className="skip-link" href="#main">
+          Skip to content
+        </a>
+        <IconSprite />
+        <PreviewStateProvider>
+          <OverlayProvider>
+            <AppShell>{children}</AppShell>
+          </OverlayProvider>
+        </PreviewStateProvider>
+      </body>
+    </html>
+  );
+}
