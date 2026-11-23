@@ -3,6 +3,7 @@ import "@/styles/fonts.css";
 import "@/styles/styles.css";
 import "@/styles/experience.css";
 import "@/styles/mobile-compose.css";
+import "@/styles/additions.css";
 import { IconSprite } from "@/components/ui/Icon";
 import { OverlayProvider } from "@/components/ui/Overlay";
 import { PreviewStateProvider } from "@/lib/preview-state";

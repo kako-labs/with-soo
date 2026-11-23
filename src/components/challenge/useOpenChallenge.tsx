@@ -53,18 +53,23 @@ function DetailBody({ id }: { id: ChallengeId }) {
         {c.ingredients.map((item, i) => (
           <label key={i}>
             <input type="checkbox" name={`ingredient-${i}`} />
-            <span>{item.name}</span>
-            {item.link ? (
-              <a
-                className="shop-link"
-                href={item.link}
-                target="_blank"
-                rel="noopener noreferrer sponsored"
-                onClick={(e) => e.stopPropagation()}
-              >
-                Shop
-              </a>
-            ) : null}
+            <span>
+              {item.name}
+              {item.link ? (
+                <>
+                  {" · "}
+                  <a
+                    className="shop-link"
+                    href={item.link}
+                    target="_blank"
+                    rel="noopener noreferrer sponsored"
+                    onClick={(e) => e.stopPropagation()}
+                  >
+                    Shop
+                  </a>
+                </>
+              ) : null}
+            </span>
           </label>
         ))}
       </div>

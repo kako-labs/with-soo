@@ -93,7 +93,7 @@ export function StudioView() {
           {person ? (
             <section className="reply-workspace">
               <div className="workspace-person">
-                <span className="eyebrow">{person.author.toUpperCase()}’S STORY</span>
+                <span className="eyebrow">{person.author === "You" ? "YOUR STORY" : `${person.author.toUpperCase()}’S STORY`}</span>
                 <h2>{person.changed ? "Notice what changed." : "A little courage, seen."}</h2>
                 <span className="privacy-chip">
                   {person.visibility === "private" ? (
