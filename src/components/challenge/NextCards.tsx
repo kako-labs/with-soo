@@ -1,8 +1,6 @@
 "use client";
 
-// 담당: Today·도전 담당. 여러 화면이 같이 쓰는 컴포넌트 — 이름·props 모양은 바꾸지 말 것.
-// 시안: app.js nextCards() — 다른 도전 카드 목록
-import { Icon } from "@/components/ui/Icon";
+// 다른 도전 카드 (지난 도전도 계속 참여할 수 있다)
 import { challenges } from "@/lib/mock/challenges";
 import { useOpenChallenge } from "./useOpenChallenge";
 
@@ -11,8 +9,8 @@ export function NextCards() {
   return (
     <section className="up-next">
       <div className="section-heading">
-        <h2>A little more to look forward to</h2>
-        <span className="sample-label">COMING UP</span>
+        <h2>A little more to try</h2>
+        <span className="sample-label">EARLIER CHALLENGES STAY OPEN</span>
       </div>
       <div className="next-grid">
         {["walk", "note"].map((id) => {
@@ -25,7 +23,6 @@ export function NextCards() {
                 <small>{c.categoryLabel}</small>
                 <strong>{c.short}</strong>
               </div>
-              <Icon name="bookmark" />
             </button>
           );
         })}

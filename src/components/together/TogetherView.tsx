@@ -1,11 +1,22 @@
 "use client";
 
-// 담당: Together 담당. 시안의 renderTogether (experience.js는 이 화면에 덧붙이는 것 없음)
-import { Icon } from "@/components/ui/Icon";
-import { FilterTabs } from "./FilterTabs";
-import { VisiblePosts } from "./MomentsGrid";
+// 함께(커뮤니티): 도전별로 다른 사람들이 올린 사진을 모아 본다. 좋아요.
+// 내가 "Share with our table"로 올린 사진도 같이 보인다.
+// (11/23 정리: 첫 시도/나만의 방식/재도전 필터는 뺐다)
+import Link from "next/link";
+import { challengeList } from "@/lib/mock/challenges";
+import { posts } from "@/lib/mock/community";
+import { usePreview } from "@/lib/preview-state";
+import { useOpenChallenge } from "@/components/challenge/useOpenChallenge";
+import { PostCard } from "./PostCard";
+
+/* eslint-disable @next/next/no-img-element */
 
 export function TogetherView() {
+  const { state } = usePreview();
+  const openChallenge = useOpenChallenge();
+  const mine = state.submissions.filter((s) => s.privacy === "community");
+
   return (
     <>
       <div className="page-heading">
@@ -14,21 +25,50 @@ export function TogetherView() {
           <h1>
             Our little <em>moments.</em>
           </h1>
-          <p>Different days, different kitchens. One thing we’re trying together.</p>
+          <p>Different days, different homes. The same little things, tried together.</p>
         </div>
       </div>
-      <section className="wide-community">
-        <div className="filter-line">
-          <FilterTabs />
-          <span className="quiet-note">
-            <Icon name="people" />
-            Illustrative community
-          </span>
-        </div>
-        <div className="moment-grid" id="feed-grid">
-          <VisiblePosts limit={20} />
-        </div>
-      </section>
+
+      {challengeList.map((c) => {
+        const own = mine.filter((s) => s.challenge === c.id);
+        const others = posts.filter((p) => p.challenge === c.id);
+        if (!own.length && !others.length) return null;
+        return (
+          <section className="wide-community challenge-feed" key={c.id}>
+            <div className="section-heading">
+              <div>
+                <h2>{c.short}</h2>
+                <p>
+                  {c.categoryLabel} · {own.length + others.length} {own.length + others.length === 1 ? "moment" : "moments"}
+                </p>
+              </div>
+              <button className="text-button" onClick={() => openChallenge(c.id)}>
+                Try this one
+              </button>
+            </div>
+            <div className="moment-grid">
+              {own.map((s) => (
+                <article className="moment-card card" key={s.id}>
+                  <Link className="moment-visual" href="/me" aria-label="Open your moment in My story">
+                    <img src={s.image || c.cover} alt={s.title} />
+                  </Link>
+                  <div className="moment-body">
+                    <div className="moment-author">
+                      <span className="avatar olive">O</span>
+                      <strong>You</strong>
+                      <span>Today</span>
+                    </div>
+                    <p className="moment-title">{s.note || s.title}</p>
+                  </div>
+                </article>
+              ))}
+              {others.map((p) => (
+                <PostCard key={p.id} post={p} />
+              ))}
+            </div>
+          </section>
+        );
+      })}
     </>
   );
 }

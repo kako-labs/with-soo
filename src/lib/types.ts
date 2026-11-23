@@ -6,6 +6,12 @@ export type ChallengeId = string;
 /** 분야 — 생활 전반: 식사 / 움직이기 / 나를 위한 시간 */
 export type Category = "kitchen" | "outside" | "self";
 
+export interface Ingredient {
+  name: string;
+  /** 제휴 링크 (협찬·파트너스). 없으면 링크 없이 표시 */
+  link?: string;
+}
+
 export interface Challenge {
   id: ChallengeId;
   title: string;
@@ -21,28 +27,21 @@ export interface Challenge {
   tinyText: string;
   full: string;
   fullText: string;
-  ingredients: string[];
+  /** 준비물. link가 있으면 제휴(쇼핑) 링크 */
+  ingredients: Ingredient[];
   steps: string[];
 }
 
 /** 참여 방법 세 가지: SOO처럼 / 집에 있는 것으로 / 작게 시작 */
 export type PathKind = "soo" | "pantry" | "little";
 
-export interface ParticipationPath {
-  name: string;
-  tag: string;
-  time: string;
-  image: string;
-  text: string;
-  prep: string[];
-  steps: string[];
-}
-
 /** 팬 결과 종류 — first: 첫 시도, own: 나만의 변형, again: 재도전 */
 export type PostKind = "first" | "own" | "again";
 
 export interface CommunityPost {
   id: string;
+  /** 어느 도전에 올린 것인지 */
+  challenge: ChallengeId;
   name: string;
   initial: string;
   color: "pink" | "sage" | "lilac" | "olive";
@@ -103,6 +102,4 @@ export interface PreviewState {
   creatorReplies: Record<string, string>;
   reviewDraft: string[];
   reviewSelection: string[];
-  /** 월말 식탁에 남긴 질문 */
-  tableQuestion: string;
 }

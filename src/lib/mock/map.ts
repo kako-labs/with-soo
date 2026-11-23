@@ -5,6 +5,10 @@ export type MapCategory = "kitchen" | "outside" | "self";
 
 export interface MapEvent {
   day: number;
+  /** 지도 점의 고유 키 (없으면 이야기id-날짜) */
+  key?: string;
+  /** 점 위 짧은 이름 (없으면 mapCaptions) */
+  caption?: string;
   type?: "reply";
   title?: string;
   note: string;

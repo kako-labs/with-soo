@@ -1,25 +1,16 @@
 "use client";
 
-// 담당: Circle·Studio 담당. 시안: experience.js experienceStudio()
-// + 'studio-tab' / 'studio-person' / 'sample-reply' / 'keep-reply' / [data-review-id] change / 'build-review'
+// SOO 화면: 반응 요청 목록 → 팬의 처음/지금 사진 → 반응 쓰고 보내기.
+// (11/23 정리: 다음 영상 리뷰 초안·스토리보드·메모 내려받기는 뺐다)
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Icon } from "@/components/ui/Icon";
 import { useOverlay } from "@/components/ui/Overlay";
 import { usePreview } from "@/lib/preview-state";
 import { experienceRecords } from "@/lib/records";
-import { experienceAllowed, selectedReviewIds, useOpenReviewDraft } from "./useOpenReviewDraft";
 
-type StudioMode = "replies" | "episode";
-
-// 시안처럼 화면을 떠났다 돌아와도 탭·선택한 사람을 기억한다 (모듈 변수)
-const memory: { mode: StudioMode; person: string } = { mode: "replies", person: "olivia" };
-
-/** 설정의 초기화 때 Studio 탭·사람 선택도 처음으로 (시안 reset) */
-export function resetStudioMemory() {
-  memory.mode = "replies";
-  memory.person = "olivia";
-}
+// 화면을 떠났다 돌아와도 선택한 사람을 기억한다 (모듈 변수)
+const memory: { person: string } = { person: "olivia" };
 
 const SAMPLE_REPLY = "You came back and made this your own. I love seeing that little bit of confidence grow.";
 
@@ -28,22 +19,15 @@ export function StudioView() {
   const router = useRouter();
   const { state, update } = usePreview();
   const { toast } = useOverlay();
-  const openReviewDraft = useOpenReviewDraft();
 
-  const [mode, setModeState] = useState<StudioMode>(memory.mode);
   const [personId, setPersonState] = useState(memory.person);
   // 작성 중인 답장 (다시 그리면 사라지는 시안 동작과 같게 사람·탭이 바뀌면 지운다)
   const [replyDraft, setReplyDraft] = useState<{ id: string; text: string } | null>(null);
 
   useEffect(() => {
-    memory.mode = mode;
     memory.person = personId;
-  }, [mode, personId]);
+  }, [personId]);
 
-  const setMode = (m: StudioMode) => {
-    setModeState(m);
-    setReplyDraft(null);
-  };
   const setPerson = (id: string) => {
     setPersonState(id);
     setReplyDraft(null);
@@ -53,8 +37,6 @@ export function StudioView() {
   const personal = records.filter((s) => s.request);
   const studioPerson = personal.some((s) => s.id === personId) ? personId : personal[0]?.id;
   const person = personal.find((s) => s.id === studioPerson);
-  const selected = selectedReviewIds(state);
-  const chosen = experienceAllowed(state, selected);
 
   const replyText =
     person && replyDraft?.id === person.id ? replyDraft.text : (person && state.creatorReplies?.[person.id]) || "";
@@ -68,16 +50,7 @@ export function StudioView() {
     }
     update((prev) => ({ ...prev, creatorReplies: { ...prev.creatorReplies, [id]: text } }));
     setReplyDraft(null);
-    toast("Demo response kept locally. Nothing was sent to a fan.");
-  };
-
-  const toggleReview = (id: string, checked: boolean) => {
-    const s = records.find((r) => r.id === id);
-    if (!s?.yt) return;
-    const next = new Set(selected);
-    if (checked) next.add(id);
-    else next.delete(id);
-    update((prev) => ({ ...prev, reviewSelection: [...next] }));
+    toast("Reply sent to the fan’s story (saved on this device).");
   };
 
   return (
@@ -102,16 +75,7 @@ export function StudioView() {
           Return to the fan experience
         </button>
       </div>
-      <div className="studio-tabs" role="group" aria-label="Creator workspace">
-        <button aria-pressed={mode === "replies"} onClick={() => setMode("replies")}>
-          Personal replies <span>{personal.length}</span>
-        </button>
-        <button aria-pressed={mode === "episode"} onClick={() => setMode("episode")}>
-          Our next video <span>{chosen.length}</span>
-        </button>
-      </div>
-      {mode === "replies" ? (
-        <div className="studio-replies">
+      <div className="studio-replies">
           <aside className="reply-queue">
             <h2>Moments waiting to be seen</h2>
             {personal.map((s) => (
@@ -120,7 +84,7 @@ export function StudioView() {
                 <span>
                   <strong>{s.author}</strong>
                   <small>{s.changed ? "Came back for another try" : "A first little beginning"}</small>
-                  <small>{state.creatorReplies?.[s.id] ? "Demo reply kept" : "Personal-reaction request · sample"}</small>
+                  <small>{state.creatorReplies?.[s.id] ? "Replied" : "Waiting for your reply"}</small>
                 </span>
               </button>
             ))}
@@ -179,77 +143,15 @@ export function StudioView() {
                   </button>
                   <button className="btn btn-primary" onClick={() => keepReply(person.id)}>
                     <Icon name="heart" />
-                    Keep demo reply
+                    Send reply
                   </button>
                 </div>
-                <small>
-                  Text-only role preview. Nothing is recorded, uploaded or sent. Personal-reaction quantity and response
-                  time are still undecided.
-                </small>
+                <small>Text reply for now. The fan sees it on their map and in notifications.</small>
               </div>
             </section>
           ) : null}
         </div>
-      ) : (
-        <div className="episode-workspace">
-          <div>
-            <div className="section-heading">
-              <div>
-                <h2>Little moments. The next shared story.</h2>
-                <p>Only separately permitted submissions can enter the review draft.</p>
-              </div>
-            </div>
-            <div className="review-grid">
-              {records.map((s) => (
-                <article key={s.id} className={`review-candidate ${s.yt ? "" : "not-permitted"}`}>
-                  <img src={s.image} alt={s.title} />
-                  <div>
-                    <span className="eyebrow">{s.author.toUpperCase()}</span>
-                    <h3>{s.title}</h3>
-                    <p>{s.visibility === "private" ? "Only Soo can view in the app" : "Shared in the app"}</p>
-                    <label>
-                      <input
-                        type="checkbox"
-                        data-review-id={s.id}
-                        checked={s.yt && selected.includes(s.id)}
-                        disabled={!s.yt}
-                        onChange={(e) => toggleReview(s.id, e.target.checked)}
-                      />
-                      <span>{s.yt ? "YouTube review permitted" : "No YouTube permission"}</span>
-                    </label>
-                  </div>
-                </article>
-              ))}
-            </div>
-          </div>
-          <aside className="draft-panel">
-            <span className="eyebrow">OUR NEXT VIDEO · CONCEPT</span>
-            <h2>
-              From their tables
-              <br />
-              <em>to your next story.</em>
-            </h2>
-            <div className="draft-thumbs">
-              {chosen.length ? (
-                chosen.map((s) => <img key={s.id} src={s.image} alt={s.title} />)
-              ) : (
-                <span>Choose a permitted moment to start.</span>
-              )}
-            </div>
-            <strong>
-              {chosen.length} {chosen.length === 1 ? "moment" : "moments"} selected
-            </strong>
-            <p>Photos, personal notes, earlier attempts and permission status come together in one review draft.</p>
-            <button className="btn btn-primary" disabled={!chosen.length} onClick={() => openReviewDraft(true)}>
-              Build a photo review draft
-            </button>
-            <small>
-              Creates a local storyboard and notes. It does not render clips, publish to YouTube, or establish copyright
-              clearance.
-            </small>
-          </aside>
-        </div>
-      )}
+
     </>
   );
 }

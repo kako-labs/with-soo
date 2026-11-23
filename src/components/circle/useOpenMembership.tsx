@@ -1,7 +1,6 @@
 "use client";
 
-// 담당: Circle·Studio 담당. 다른 화면에서 이 훅을 불러 쓴다 — 이름·인자 모양은 바꾸지 말 것.
-// 시안: app.js openMembership(fromSubmit) + 'activate-circle' / 'back-submit' / 'close'
+// 구독(Circle) 안내 창. 혜택: SOO 직접 반응 + 다음 도전 투표. 가격은 임시값 $3.99.
 import { useCallback } from "react";
 import { Icon } from "@/components/ui/Icon";
 import { useOverlay } from "@/components/ui/Overlay";
@@ -23,32 +22,22 @@ function MembershipBody() {
           <Icon name="heart" />
           <section>
             <strong>A personal reaction to your attempt</strong>
-            <p>One request is included in this preview, with a clear place to follow its progress.</p>
+            <p>Ask Soo to look at your moment. 2 requests a month, answered within 7 days.</p>
           </section>
         </div>
         <div>
           <Icon name="people" />
           <section>
             <strong>A voice in the next challenge</strong>
-            <p>Vote for what we try next and bring an idea of your own.</p>
-          </section>
-        </div>
-        <div>
-          <Icon name="message" />
-          <section>
-            <strong>A seat at our monthly table</strong>
-            <p>A conversation around our attempts, with questions and a replay.</p>
+            <p>Vote for what we try next.</p>
           </section>
         </div>
       </div>
       <div className="membership-banner">
-        <strong>Explore the experience</strong>
-        <span>Preview access · No payment</span>
+        <strong>$3.99 / month</strong>
+        <span>Sample pricing · No payment in this preview</span>
       </div>
-      <p className="field-help">
-        The membership price, response allowance, delivery time, and live-event schedule are still being explored.
-        Activating this preview does not create a real subscription.
-      </p>
+      <p className="field-help">Price and allowances are sample values. Activating this preview does not create a real subscription.</p>
     </>
   );
 }

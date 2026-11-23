@@ -11,9 +11,15 @@ import {
   useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type DetailedHTMLProps, type HTMLAttributes, type ReactNode,
 } from "react";
 import {
-  mapCaptions, mapCategoryMeta, mapRows, mapStories, type MapCategory, type MapEvent, type MapStory,
+  mapCaptions, mapCategoryMeta, mapRows, type MapCategory, type MapEvent, type MapStory,
 } from "@/lib/mock/map";
 import { mapBaseCss, mapEmbeddedCss } from "./mapStyles";
+import { usePreview } from "@/lib/preview-state";
+import { withMySubmissions } from "./withMySubmissions";
+import { useOpenCompose } from "@/components/compose/useOpenCompose";
+
+/** 지도 이야기 → 도전 */
+const CHALLENGE_FOR_STORY: Record<string, string> = { rice: "comfort", chicken: "comfort", table: "comfort", walk: "walk", note: "note", morning: "note" };
 
 /* eslint-disable @next/next/no-img-element */
 
@@ -27,7 +33,6 @@ declare module "react" {
 }
 
 type Filter = "all" | MapCategory;
-type View = "map" | "list";
 
 interface Moment {
   key: string;
@@ -41,19 +46,19 @@ interface Moment {
 }
 
 /** 시안 moments(): week 주까지의 시도 하나하나 */
-function momentsFor(week: number): Moment[] {
+function momentsFor(stories: MapStory[], week: number): Moment[] {
   const cutoff = week * 7;
-  return mapStories
+  return stories
     .flatMap((s) => {
       const attempts = s.events.filter((e) => e.type !== "reply");
       return attempts.map((e, i) => ({
-        key: s.id + "-" + e.day,
+        key: e.key ?? s.id + "-" + e.day,
         s,
         e,
         index: i,
         x: 205 + ((e.day - 0.5) / 28) * 860,
         y: mapRows[s.id],
-        caption: mapCaptions[s.id][i],
+        caption: e.caption ?? mapCaptions[s.id]?.[i] ?? e.title ?? s.title,
         reply: s.events.find(
           (r) => r.type === "reply" && r.day > e.day && r.day < (attempts[i + 1]?.day || 99) && r.day <= cutoff,
         ),
@@ -62,7 +67,6 @@ function momentsFor(week: number): Moment[] {
     .filter((m) => m.e.day <= cutoff);
 }
 
-const keysFor = (week: number) => new Set(momentsFor(week).map((m) => m.key));
 const pct = (v: number, total: number) => `${(v / total) * 100}%`;
 const nodeColor = (color: string) => ({ "--node-color": color }) as CSSProperties;
 
@@ -79,11 +83,10 @@ const PAPER_NODE = (
 );
 
 function MapContent({ embedded, root }: { embedded: boolean; root: ShadowRoot }) {
-  const [week, setWeek] = useState(4);
+  // 11/23 정리: 주차 슬라이더·성장 재생·목록 보기는 뺐다. 늘 한 달 전체를 보여 준다.
+  const week = 4;
   const [filter, setFilter] = useState<Filter>("all");
-  const [view, setView] = useState<View>("map");
   const [selected, setSelected] = useState<string | null>(null);
-  const [playing, setPlaying] = useState(false);
   // 시안 lastKeys: 직전 화면에 있던 점 (없던 점에 is-new)
   const [lastKeys, setLastKeys] = useState<Set<string>>(() => new Set());
   const [detail, setDetail] = useState<Detail>(null);
@@ -92,12 +95,14 @@ function MapContent({ embedded, root }: { embedded: boolean; root: ShadowRoot })
   const windowRef = useRef<HTMLDivElement>(null);
   const selectedRef = useRef<string | null>(null);
 
-  const all = useMemo(() => momentsFor(week), [week]);
+  const { state } = usePreview();
+  const openCompose = useOpenCompose();
+  const stories = useMemo(() => withMySubmissions(state), [state]);
+  const all = useMemo(() => momentsFor(stories, week), [stories, week]);
   const match = useCallback((m: Moment) => filter === "all" || m.s.category === filter, [filter]);
   const shown = all.filter(match);
   const activityCount = new Set(all.map((m) => m.s.id)).size;
   const replies = all.filter((m) => m.reply).length;
-  const cutoff = week * 7;
   const returns = all.length - activityCount;
 
   useEffect(() => {
@@ -112,19 +117,6 @@ function MapContent({ embedded, root }: { embedded: boolean; root: ShadowRoot })
       });
     }
   }, []);
-
-  // 「Watch it grow」 — 1주부터 1.4초마다 한 주씩
-  useEffect(() => {
-    if (!playing) return;
-    let w = 1;
-    const timer = setInterval(() => {
-      setLastKeys(keysFor(w));
-      w += 1;
-      setWeek(w);
-      if (w >= 4) setPlaying(false);
-    }, 1400);
-    return () => clearInterval(timer);
-  }, [playing]);
 
   // 서랍(dialog) 열기
   useEffect(() => {
@@ -157,7 +149,6 @@ function MapContent({ embedded, root }: { embedded: boolean; root: ShadowRoot })
     };
   }, [root]);
 
-  const stop = () => setPlaying(false);
   const touch = () => setLastKeys(new Set(all.map((m) => m.key)));
 
   const openMoment = (key: string) => {
@@ -169,9 +160,10 @@ function MapContent({ embedded, root }: { embedded: boolean; root: ShadowRoot })
     setDetail({ kind: "moment", key });
     setDetailSeq((n) => n + 1);
   };
+  // 「다시 해보기」 — 같은 도전의 사진 올리기 창을 바로 연다 (11/23: 미리보기 안내 대신 실제 올리기)
   const openRetry = (id: string) => {
-    setDetail({ kind: "retry", id });
-    setDetailSeq((n) => n + 1);
+    dialogRef.current?.close();
+    openCompose({ challengeId: CHALLENGE_FOR_STORY[id] ?? "comfort" });
   };
   const closeDetail = () => dialogRef.current?.close();
 
@@ -192,7 +184,7 @@ function MapContent({ embedded, root }: { embedded: boolean; root: ShadowRoot })
         }}
       />,
     );
-    for (const s of mapStories.filter((st) => st.category === cat)) {
+    for (const s of stories.filter((st) => st.category === cat)) {
       const thread = all.filter((m) => m.s.id === s.id);
       const first = thread[0];
       if (!first) continue;
@@ -235,7 +227,7 @@ function MapContent({ embedded, root }: { embedded: boolean; root: ShadowRoot })
 
   const current = detail?.kind === "moment" ? all.find((a) => a.key === detail.key) : undefined;
   const thread = current ? all.filter((a) => a.s.id === current.s.id) : [];
-  const retryStory = detail?.kind === "retry" ? mapStories.find((s) => s.id === detail.id) || mapStories[0] : undefined;
+  const retryStory = detail?.kind === "retry" ? stories.find((s) => s.id === detail.id) || stories[0] : undefined;
 
   const filterButton = (id: Filter, label: ReactNode) => (
     <button
@@ -249,19 +241,6 @@ function MapContent({ embedded, root }: { embedded: boolean; root: ShadowRoot })
       {label}
     </button>
   );
-  const viewButton = (id: View, label: ReactNode) => (
-    <button
-      data-view={id}
-      aria-pressed={view === id}
-      onClick={() => {
-        touch();
-        setView(id);
-      }}
-    >
-      {label}
-    </button>
-  );
-
   return (
     <>
       <style>{mapBaseCss + (embedded ? "\n" + mapEmbeddedCss : "")}</style>
@@ -332,31 +311,8 @@ function MapContent({ embedded, root }: { embedded: boolean; root: ShadowRoot })
               {filterButton("outside", <><i className="color-dot outside" />Outside</>)}
               {filterButton("self", <><i className="color-dot self" />For me</>)}
             </div>
-            <div className="view-switch" role="group" aria-label="Choose your view">
-              {viewButton(
-                "map",
-                <>
-                  <svg viewBox="0 0 20 20" aria-hidden="true">
-                    <path d="M5 5l10 4-8 6M5 5l2 10" />
-                    <circle cx="5" cy="5" r="2" />
-                    <circle cx="15" cy="9" r="2" />
-                    <circle cx="7" cy="15" r="2" />
-                  </svg>
-                  Map
-                </>,
-              )}
-              {viewButton(
-                "list",
-                <>
-                  <svg viewBox="0 0 20 20" aria-hidden="true">
-                    <path d="M7 5h9M7 10h9M7 15h9M3 5h.1M3 10h.1M3 15h.1" />
-                  </svg>
-                  List
-                </>,
-              )}
-            </div>
           </div>
-          <div id="map-view" hidden={view !== "map"}>
+          <div id="map-view">
             <div
               className="map-viewport"
               id="map-window"
@@ -415,34 +371,6 @@ function MapContent({ embedded, root }: { embedded: boolean; root: ShadowRoot })
             </div>
             <p className="mobile-hint">Swipe to explore · Tap a photo</p>
           </div>
-          <div id="list-view" hidden={view !== "list"}>
-            <div id="moments-list">
-              {[...shown]
-                .sort((a, b) => b.e.day - a.e.day)
-                .map((m) => (
-                  <button key={m.key} className="list-moment" data-moment={m.key} onClick={() => openMoment(m.key)}>
-                    {m.e.image ? (
-                      <img src={m.e.image} alt="Reference photo for this fictional moment" />
-                    ) : (
-                      <span className="list-paper">Dear future me…</span>
-                    )}
-                    <div>
-                      <small>
-                        DEC {m.e.day} · {m.index ? "TRY " + (m.index + 1) : "FIRST TRY"}
-                      </small>
-                      <strong>{m.e.title}</strong>
-                      <p>
-                        {m.s.title}
-                        {m.reply ? " · A note from Soo" : ""}
-                      </p>
-                    </div>
-                  </button>
-                ))}
-            </div>
-            <p className="empty" id="empty" hidden={shown.length > 0}>
-              This part of the story is still to come. Try a later date.
-            </p>
-          </div>
           <div className="map-legend">
             <div>
               <span>
@@ -458,45 +386,6 @@ function MapContent({ embedded, root }: { embedded: boolean; root: ShadowRoot })
               </span>
             </div>
             <span className="map-tip">Tap a photo to open it</span>
-          </div>
-          <div className="time-bar">
-            <button
-              id="play"
-              aria-pressed={playing}
-              onClick={() => {
-                if (playing) {
-                  stop();
-                  return;
-                }
-                setWeek(1);
-                setLastKeys(new Set());
-                setPlaying(true);
-              }}
-            >
-              <svg viewBox="0 0 20 20" aria-hidden="true">
-                <path d="m7 4 8 6-8 6Z" />
-              </svg>
-              <span>{playing ? "Pause" : "Watch it grow"}</span>
-            </button>
-            <span className="range-date">Dec 7</span>
-            <input
-              type="range"
-              id="week"
-              min={1}
-              max={4}
-              value={week}
-              step={1}
-              aria-label="Explore December by week"
-              onChange={(e) => {
-                stop();
-                setLastKeys(new Set(all.map((m) => m.key)));
-                setWeek(Number(e.target.value));
-              }}
-            />
-            <span className="range-date">Dec 28</span>
-            <output id="week-label" htmlFor="week" aria-live="polite">
-              Through Dec {cutoff}
-            </output>
           </div>
         </section>
         <section className="reflection">

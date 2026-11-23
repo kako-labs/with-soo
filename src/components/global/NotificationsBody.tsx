@@ -1,45 +1,40 @@
 "use client";
 
-// 시안 case 'notifications'
+// 알림: "SOO가 반응했어요" 한 가지만. (11/23 정리)
+import { useRouter } from "next/navigation";
 import { Icon } from "@/components/ui/Icon";
-import { useOpenReaction } from "@/components/story/useOpenReaction";
-import { useOpenChallenge } from "@/components/challenge/useOpenChallenge";
-import { useOpenMembership } from "@/components/circle/useOpenMembership";
+import { useOverlay } from "@/components/ui/Overlay";
+import { usePreview } from "@/lib/preview-state";
 
 export function NotificationsBody() {
-  const openReaction = useOpenReaction();
-  const openChallenge = useOpenChallenge();
-  const openMembership = useOpenMembership();
+  const { state } = usePreview();
+  const { closeModal } = useOverlay();
+  const router = useRouter();
+  const replied = state.submissions.filter((s) => state.creatorReplies?.["local:" + s.id]);
+
+  if (!replied.length) {
+    return <div className="empty-state">No new notes from Soo yet. When she reacts to your moment, you’ll see it here.</div>;
+  }
   return (
     <>
-      <div className="dialog-eyebrow">SAMPLE ACTIVITY</div>
-      <button className="notice-item" onClick={() => openReaction()}>
-        <span>
-          <Icon name="heart" />
-        </span>
-        <section>
-          <strong>What would a personal reaction feel like?</strong>
-          <p>Open an illustrative note to your first comfort bowl.</p>
-        </section>
-      </button>
-      <button className="notice-item" onClick={() => openChallenge("comfort")}>
-        <span>
-          <Icon name="sun" />
-        </span>
-        <section>
-          <strong>There’s a little comfort on the table.</strong>
-          <p>Try today’s challenge, whenever you are ready.</p>
-        </section>
-      </button>
-      <button className="notice-item" onClick={() => openMembership()}>
-        <span>
-          <Icon name="people" />
-        </span>
-        <section>
-          <strong>Your voice, a little closer.</strong>
-          <p>Explore how the Circle could choose what happens next.</p>
-        </section>
-      </button>
+      {replied.map((s) => (
+        <button
+          key={s.id}
+          className="notice-item"
+          onClick={() => {
+            closeModal();
+            router.push("/me");
+          }}
+        >
+          <span>
+            <Icon name="heart" />
+          </span>
+          <section>
+            <strong>Soo reacted to your moment.</strong>
+            <p>“{state.creatorReplies["local:" + s.id]}”</p>
+          </section>
+        </button>
+      ))}
     </>
   );
 }

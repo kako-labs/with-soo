@@ -1,7 +1,7 @@
 "use client";
 
-// 담당: Today·도전 담당. 시안의 renderToday (+ experienceToday) 를 옮긴다.
-// experience.js가 있으면 시안은 experienceToday()만 그린다 — 그 결과를 그대로 옮김.
+// Today(메인): 오늘의 도전 하나 + 바로 찍기 + 다른 사람 사진 몇 장 + 다른 도전.
+// (11/23 정리: 진행 설명·흐름 줄·사진 스토리·리뷰 소개·투표는 뺐다)
 import { createPortal } from "react-dom";
 import { useRouter } from "next/navigation";
 import { Icon } from "@/components/ui/Icon";
@@ -10,11 +10,8 @@ import { posts } from "@/lib/mock/community";
 import { NextCards } from "@/components/challenge/NextCards";
 import { useOpenChallenge } from "@/components/challenge/useOpenChallenge";
 import { useOpenWatch } from "@/components/challenge/useOpenWatch";
-import { useOpenProgressStory } from "@/components/challenge/useOpenProgressStory";
-import { MomentsGrid } from "@/components/together/MomentsGrid";
-import { VoteCard } from "@/components/circle/VoteCard";
 import { useOpenPost } from "@/components/together/useOpenPost";
-import { useOpenFilm } from "./useOpenFilm";
+import { useOpenCompose } from "@/components/compose/useOpenCompose";
 
 /* eslint-disable @next/next/no-img-element */
 
@@ -28,61 +25,13 @@ function ComposeCameraIcon() {
   );
 }
 
-/** experience.js experienceProgressCard() */
-function ProgressCard() {
-  const openProgress = useOpenProgressStory();
-  return (
-    <section className="experience-progress">
-      <div className="progress-photos">
-        <figure>
-          <img src="/assets/rice-1.jpg" alt="Reference photo for Olivia’s fictional first attempt" />
-          <figcaption>
-            FIRST LITTLE TRY <span>Dec 10</span>
-          </figcaption>
-        </figure>
-        <figure>
-          <img src="/assets/noodles.jpg" alt="Reference photo for Olivia’s fictional return" />
-          <figcaption>
-            SHE CAME BACK <span>Dec 19</span>
-          </figcaption>
-        </figure>
-        <span className="between-flower">✳</span>
-      </div>
-      <div className="progress-copy">
-        <span className="eyebrow">THE LITTLE DIFFERENCE SHE NOTICED</span>
-        <h2>
-          A first try.
-          <br />
-          <em>Then a little more you.</em>
-        </h2>
-        <p>
-          Olivia made a comfort bowl. Then she came back and made it her own. A personal reply has a little more meaning
-          when it sees the whole story.
-        </p>
-        <div className="reply-teaser">
-          <span className="soo-avatar" />
-          <div>
-            <strong>A little note from Soo</strong>
-            <small>Illustrative personal-reaction concept</small>
-          </div>
-        </div>
-        <button className="btn btn-primary" onClick={openProgress}>
-          <Icon name="heart" />
-          Open the connected story
-        </button>
-        <span className="sample-footnote">Fictional story · reference photos · no real creator reply</span>
-      </div>
-    </section>
-  );
-}
-
 export function TodayView() {
   const { state, hydrated } = usePreview();
   const router = useRouter();
   const openChallenge = useOpenChallenge();
   const openWatch = useOpenWatch();
   const openPost = useOpenPost();
-  const openFilm = useOpenFilm();
+  const openCompose = useOpenCompose();
   const own = state.submissions.find((s) => s.privacy === "community");
 
   const go = (href: string) => {
@@ -156,90 +105,22 @@ export function TodayView() {
           <div>
             <span className="eyebrow">A CHALLENGE WE COULD TRY TOGETHER</span>
             <strong>Your kind of comfort bowl.</strong>
-            <span>Cook along, use what you have, or make a small start.</span>
+            <span>Take a photo when you’re done. A small version counts, too.</span>
           </div>
           <div>
-            <button className="btn btn-secondary" onClick={openFilm}>
-              <Icon name="play" />
-              See our photo story
+            <button className="btn btn-secondary" onClick={() => openChallenge("comfort")}>
+              <Icon name="book" />
+              How to make it
             </button>
-            <button className="btn btn-primary" onClick={() => openChallenge("comfort")}>
-              <Icon name="plus" />
-              Make my version
+            <button className="btn btn-primary" onClick={() => openCompose({ challengeId: "comfort" })}>
+              <Icon name="camera" />
+              Share my photo
             </button>
           </div>
         </div>
       </section>
 
-      <div className="experience-loop">
-        <span>
-          <Icon name="sun" />
-          Her little moment
-        </span>
-        <i />
-        <span>
-          <Icon name="camera" />
-          Your own version
-        </span>
-        <i />
-        <span>
-          <Icon name="heart" />
-          A moment back
-        </span>
-      </div>
-
-      <ProgressCard />
-
-      <section className="experience-community">
-        <div className="section-heading">
-          <div>
-            <h2>
-              Different versions. <em>The same little beginning.</em>
-            </h2>
-            <p>First tries, happy accidents, and the times we came back.</p>
-          </div>
-          <button className="text-button" onClick={() => go("/together")}>
-            See all moments
-          </button>
-        </div>
-        <MomentsGrid limit={3} />
-      </section>
-
-      <section className="episode-invite">
-        <div className="episode-strip">
-          {["/assets/rice-2.jpg", "/assets/rice-1.jpg", "/assets/noodles.jpg"].map((src) => (
-            <img key={src} src={src} alt="Reference image for an illustrative community episode" />
-          ))}
-        </div>
-        <div>
-          <span className="eyebrow">OUR MOMENTS CAN BECOME THE NEXT STORY</span>
-          <h2>
-            From your table
-            <br />
-            <em>to a story we share.</em>
-          </h2>
-          <p>
-            With your separate permission, your attempt could become part of a future review. Sharing in the app and
-            appearing on YouTube are your own choices.
-          </p>
-          <button className="text-button" onClick={() => go("/studio")}>
-            Explore the creator preview
-          </button>
-        </div>
-      </section>
-
-      <div className="experience-lower">
-        <section>
-          <div className="section-heading">
-            <h2>A little more to try</h2>
-            <small>Earlier challenges stay open.</small>
-          </div>
-          <NextCards />
-        </section>
-        <aside>
-          <VoteCard />
-        </aside>
-      </div>
+      <NextCards />
 
       {/* mobile-compose.js composeSyncRoute — 시안처럼 body 끝에 붙인다.
           (.view-in 애니메이션의 transform 안에 두면 position:fixed가 깨짐) CSS가 모바일에서만 보여 준다. */}
@@ -249,7 +130,7 @@ export function TodayView() {
             <span>
               YOUR COMFORT BOWL<small>A little moment, your own way.</small>
             </span>
-            <button className="btn btn-primary" onClick={() => openChallenge("comfort")}>
+            <button className="btn btn-primary" onClick={() => openCompose({ challengeId: "comfort" })}>
               <ComposeCameraIcon />
               Make my version
             </button>

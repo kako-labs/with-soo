@@ -25,7 +25,7 @@ export interface ComposeDraft {
   parentId: string;
 }
 
-export type ComposeStep = 1 | 2 | 3;
+export type ComposeStep = 1 | 2;
 
 export interface ComposeState {
   challengeId: ChallengeId;
@@ -114,12 +114,7 @@ export function revokeMedia(media: SelectedMedia | null) {
   if (media?.url.startsWith("blob:")) URL.revokeObjectURL(media.url);
 }
 
-export function focusTitle() {
-  // 패널이 다시 보인 뒤 포커스
-  requestAnimationFrame(() => document.getElementById("moment-title")?.focus());
-}
-
-/** 시안 composeAdvance */
+/** 사진 → 한 줄 소감·공개 범위 (11/23: 3단계를 2단계로) */
 export function composeAdvance() {
   const s = current;
   if (s.busy) return;
@@ -127,11 +122,6 @@ export function composeAdvance() {
     setCompose({ error: "Take a photo or choose one from your library first." });
     return;
   }
-  if (s.step === 2 && !s.draft.title.trim()) {
-    setCompose({ error: "Give your moment a little name." });
-    focusTitle();
-    return;
-  }
-  setCompose({ error: "", step: Math.min(3, s.step + 1) as ComposeStep });
+  setCompose({ error: "", step: 2 });
   snapReview();
 }

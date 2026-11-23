@@ -1,6 +1,6 @@
 "use client";
 
-// 시안 postCard() + .moment-visual 키보드(Enter/Space로 열기)
+// 팬 사진 카드: 사진 · 이름 · 한 줄 · 좋아요. (11/23 정리: 종류 배지·영상 길이 표시는 뺐다)
 import type { KeyboardEvent } from "react";
 import type { CommunityPost } from "@/lib/types";
 import { Icon } from "@/components/ui/Icon";
@@ -31,14 +31,6 @@ export function PostCard({ post }: { post: CommunityPost }) {
       >
         {/* eslint-disable-next-line @next/next/no-img-element -- 시안과 같은 <img> */}
         <img src={post.image} alt={post.title} loading="lazy" />
-        <span className="moment-badge">
-          <Icon name={post.kind === "again" ? "heart" : post.kind === "first" ? "sun" : "leaf"} />
-          {post.label}
-        </span>
-        <span className="moment-duration">{post.duration}</span>
-        <span className="play-dot">
-          <Icon name="play" />
-        </span>
       </div>
       <div className="moment-body">
         <div className="moment-author">
@@ -57,7 +49,6 @@ export function PostCard({ post }: { post: CommunityPost }) {
             <Icon name="heart" />
             <span>{post.likes + (liked ? 1 : 0)}</span>
           </button>
-          <span className="moment-kind">{post.label}</span>
         </div>
       </div>
     </article>

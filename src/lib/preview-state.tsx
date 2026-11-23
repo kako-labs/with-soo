@@ -19,7 +19,6 @@ export const defaultPreviewState = (): PreviewState => ({
   creatorReplies: {},
   reviewDraft: [],
   reviewSelection: [],
-  tableQuestion: "",
 });
 
 function load(): PreviewState {

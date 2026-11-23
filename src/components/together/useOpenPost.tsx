@@ -17,7 +17,7 @@ function PostBody({ p }: { p: CommunityPost }) {
       {/* eslint-disable-next-line @next/next/no-img-element -- 시안과 같은 <img> */}
       <img className="detail-image" style={{ height: 280 }} src={p.image} alt={p.title} />
       <div>
-        <div className="dialog-eyebrow">{p.label} · SAMPLE STORY</div>
+        <div className="dialog-eyebrow">SAMPLE STORY</div>
         <h3 style={{ fontSize: 27 }}>{p.title}</h3>
         <p>{p.note}</p>
         <div className="moment-author">
@@ -43,7 +43,7 @@ function PostFooter({ id }: { id: string }) {
         <Icon name="heart" />
         <span>{state.likes.includes(id) ? "A little love, sent" : "Send a little love"}</span>
       </button>
-      <button className="btn btn-primary" onClick={() => openChallenge("comfort")}>
+      <button className="btn btn-primary" onClick={() => openChallenge(getPost(id)?.challenge ?? "comfort")}>
         Try my own version
       </button>
     </>

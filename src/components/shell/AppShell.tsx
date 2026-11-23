@@ -1,12 +1,13 @@
 "use client";
 
-// 시안 index.html의 사이드바 · 상단바 · 아래 탭바 · 푸터를 옮김. class 이름은 시안과 같다.
+// 사이드바 · 상단바 · 아래 탭바 · 푸터. class 이름은 시안과 같다.
+// (11/23 정리: 검색·설정·소개·사이드바 문구는 뺐다. 알림은 SOO 반응만)
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, type ReactNode } from "react";
 import { Flower, Icon, type IconName } from "@/components/ui/Icon";
 import { usePreview } from "@/lib/preview-state";
-import { useGlobalDialogs } from "@/components/global/useGlobalDialogs";
+import { useOpenNotifications } from "@/components/global/useOpenNotifications";
 import { ROUTES, routeKeyFromPath, type RouteKey } from "@/components/shell/routes";
 
 const NAV: { key: RouteKey; icon: IconName; label: string; mobileLabel: string }[] = [
@@ -20,19 +21,8 @@ export function AppShell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const current = routeKeyFromPath(pathname);
   const { state } = usePreview();
-  const { openSearch, openNotifications, openSettings, openAbout } = useGlobalDialogs();
-
-  // ⌘K / Ctrl+K 검색
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
-        e.preventDefault();
-        openSearch();
-      }
-    };
-    document.addEventListener("keydown", onKey);
-    return () => document.removeEventListener("keydown", onKey);
-  }, [openSearch]);
+  const openNotifications = useOpenNotifications();
+  const hasNote = state.submissions.some((s) => state.creatorReplies?.["local:" + s.id]);
 
   // 주소가 바뀌면 맨 위로 (시안의 hashchange 처리)
   useEffect(() => {
@@ -62,32 +52,15 @@ export function AppShell({ children }: { children: ReactNode }) {
             <Link key={item.key} {...navProps(item.key)}>
               <Icon name={item.icon} />
               <span>{item.label}</span>
-              {item.key === "moments" && (
+              {item.key === "moments" && state.submissions.length > 0 && (
                 <span className="nav-badge" id="story-badge">
-                  {state.submissions.length + 1}
+                  {state.submissions.length}
                 </span>
               )}
             </Link>
           ))}
         </nav>
-        <div className="side-note">
-          <div className="mini-flower">
-            <Flower />
-          </div>
-          <p>
-            A little courage.
-            <br />
-            A little company.
-            <br />
-            <em>A little more you.</em>
-          </p>
-          <span>That’s what we’re here for.</span>
-        </div>
         <div className="sidebar-bottom">
-          <button className="settings-link" onClick={openSettings}>
-            <Icon name="setting" />
-            Preview settings
-          </button>
           <div className="profile">
             <span className="avatar olive">O</span>
             <div>
@@ -113,18 +86,13 @@ export function AppShell({ children }: { children: ReactNode }) {
               <Icon name="camera" />
               Creator preview
             </Link>
-            <button className="search-button" onClick={openSearch}>
-              <Icon name="search" />
-              <span>Find a little inspiration</span>
-              <kbd>⌘ K</kbd>
-            </button>
             <button className="icon-button notification-button" onClick={openNotifications} aria-label="Open notifications">
               <Icon name="bell" />
-              <span className="notification-dot" />
+              {hasNote ? <span className="notification-dot" /> : null}
             </button>
-            <button className="avatar olive header-avatar" onClick={openSettings} aria-label="Olivia’s preview profile">
+            <Link className="avatar olive header-avatar" href="/me" aria-label="Olivia’s story">
               O
-            </button>
+            </Link>
           </div>
         </header>
         <main id="main" tabIndex={-1}>
@@ -138,7 +106,6 @@ export function AppShell({ children }: { children: ReactNode }) {
             Made of small, shared moments.
           </span>
           <span>Independent concept · Sample community &amp; reactions</span>
-          <button onClick={openAbout}>About this preview</button>
         </footer>
       </div>
 

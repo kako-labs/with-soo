@@ -1,7 +1,7 @@
 "use client";
 
-// 시안 mobile-compose.js 의 3단계 올리기 화면(사진 → 이야기 → 공개 범위)과 app.js saveMoment.
-// 시안은 데스크톱에서도 같은 화면(withSooMobile.open)을 쓴다. 차이는 CSS 미디어쿼리뿐.
+// 올리기 2단계: ① 사진 찍기/고르기 → ② 한 줄 소감 + 공개 범위 → 저장.
+// (11/23 정리: 제목 입력·재도전 연결 고르기를 빼고, 같은 도전에 다시 올리면 자동으로 이어 준다)
 
 import { useEffect, useRef, type ChangeEvent } from "react";
 import { useRouter } from "next/navigation";
@@ -12,7 +12,7 @@ import { usePreview } from "@/lib/preview-state";
 import { challenges } from "@/lib/mock/challenges";
 import type { Submission } from "@/lib/types";
 import {
-  composeAdvance, emptyDraft, focusTitle, getCompose, revokeMedia, setCompose, setDraft, snapReview,
+  composeAdvance, emptyDraft, getCompose, revokeMedia, setCompose, setDraft, snapReview,
   STATUS_KEEP, useCompose, type ComposeStep, type SelectedMedia,
 } from "./store";
 import { prepareImage } from "./prepareImage";
@@ -29,8 +29,7 @@ export function CameraIcon() {
 
 const STEPS: { n: ComposeStep; label: string }[] = [
   { n: 1, label: "Photo" },
-  { n: 2, label: "Your story" },
-  { n: 3, label: "Sharing" },
+  { n: 2, label: "Share" },
 ];
 
 const isVideo = (m: SelectedMedia | null) => !!m?.type.startsWith("video");
@@ -83,14 +82,13 @@ function MiniReview() {
   );
 }
 
-export function ComposeBody({ pathName }: { pathName: string }) {
+export function ComposeBody() {
   const s = useCompose();
   const { state } = usePreview();
   const openMembership = useOpenMembership();
   const cameraRef = useRef<HTMLInputElement>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const c = challenges[s.challengeId] ?? challenges.comfort;
-  const prior = state.submissions.filter((x) => x.challenge === s.challengeId);
   const available = state.circle && !state.submissions.some((x) => x.request);
   const { draft, media } = s;
 
@@ -182,11 +180,7 @@ export function ComposeBody({ pathName }: { pathName: string }) {
           </li>
         ))}
       </ol>
-      <div className="compose-context">
-        {c.short}
-        <span>{pathName}</span>
-      </div>
-      <input type="hidden" id="moment-path" value={draft.path} readOnly />
+      <div className="compose-context">{c.short}</div>
 
       <section className="compose-panel" data-compose-panel="1" hidden={s.step !== 1}>
         <h3>Keep this little moment.</h3>
@@ -264,53 +258,19 @@ export function ComposeBody({ pathName }: { pathName: string }) {
 
       <section className="compose-panel" data-compose-panel="2" hidden={s.step !== 2}>
         <MiniReview />
-        <h3>A little story to keep.</h3>
-        <p>A sentence is enough. You can leave the note blank.</p>
-        <label className="form-label" htmlFor="moment-title">Name this moment</label>
+        <label className="form-label" htmlFor="moment-note">
+          A few words <span>(optional)</span>
+        </label>
         <input
           className="form-field"
-          id="moment-title"
-          maxLength={70}
-          value={draft.title}
-          enterKeyHint="next"
-          onChange={(e) => setDraft({ title: e.target.value })}
-        />
-        <label className="form-label" htmlFor="moment-note">
-          What surprised you? <span>(optional)</span>
-        </label>
-        <textarea
-          className="form-field"
           id="moment-note"
-          maxLength={500}
-          placeholder="The part I want to remember…"
+          maxLength={140}
+          placeholder="How did it go?"
           value={draft.note}
+          enterKeyHint="done"
           onChange={(e) => setDraft({ note: e.target.value })}
         />
-        <label className="form-label" htmlFor="moment-parent">Where does it belong?</label>
-        <select
-          className="form-field"
-          id="moment-parent"
-          value={prior.some((p) => p.id === draft.parentId) ? draft.parentId : ""}
-          onChange={(e) => setDraft({ parentId: e.target.value })}
-        >
-          <option value="">A new little beginning</option>
-          {prior.map((p) => (
-            <option key={p.id} value={p.id}>
-              Another try after: {p.title}
-            </option>
-          ))}
-        </select>
-        <small className="compose-help">
-          {prior.length
-            ? "Your earlier attempt stays connected."
-            : "After your first attempt, you can connect another try here."}
-        </small>
-      </section>
-
-      <section className="compose-panel" data-compose-panel="3" hidden={s.step !== 3}>
-        <MiniReview />
-        <h3>Your moment. Your choice.</h3>
-        <p>Choose who sees this little part of your day.</p>
+        <h3>Who can see it?</h3>
         <label className="privacy-row">
           <input
             type="radio"
@@ -408,10 +368,12 @@ export function ComposeFooter() {
     let image = "";
     if (media.sample) image = media.url;
     else if (media.type.startsWith("image") && media.file) image = await prepareImage(media.file);
+    // 같은 도전에 올린 내 이전 기록이 있으면 자동으로 이어 준다 (재도전)
+    const parent = state.submissions.find((x) => x.challenge === challengeId);
     const submission: Submission = {
       id: "moment-" + Date.now(),
       challenge: challengeId,
-      title: draft.title.trim(),
+      title: draft.title.trim() || (challenges[challengeId] ?? challenges.comfort).short,
       note: draft.note.trim(),
       privacy: draft.privacy,
       youtube: draft.youtube,
@@ -419,7 +381,7 @@ export function ComposeFooter() {
       image,
       filename: media.name,
       path: draft.path || "soo",
-      parentId: draft.parentId || "",
+      parentId: parent?.id || "",
     };
     const ok = update((prev) => ({ ...prev, submissions: [submission, ...prev.submissions] }));
     if (!ok) {
@@ -462,12 +424,6 @@ export function ComposeFooter() {
       snapReview();
       return;
     }
-    if (!cur.draft.title.trim()) {
-      setCompose({ step: 2 });
-      snapReview();
-      focusTitle();
-      return;
-    }
     // 두 번 저장 막기 + 저장 중에는 창을 닫지 못하게
     setCompose({ busy: true });
     setCloseBlocked(true);
@@ -489,16 +445,16 @@ export function ComposeFooter() {
       <button
         className="btn btn-primary"
         data-compose="next"
-        hidden={s.step === 3}
+        hidden={s.step === 2}
         disabled={s.step === 1 && !s.ready}
         onClick={composeAdvance}
       >
-        {s.step === 1 ? "Use this photo" : "Choose sharing"}
+        Use this photo
       </button>
       <button
         className="btn btn-primary"
         data-compose="save"
-        hidden={s.step !== 3}
+        hidden={s.step !== 2}
         disabled={!s.ready || s.busy}
         aria-busy={s.busy || undefined}
         onClick={save}
@@ -508,7 +464,7 @@ export function ComposeFooter() {
         ) : (
           <>
             <Icon name="heart" />
-            Save my moment
+            Share my moment
           </>
         )}
       </button>
