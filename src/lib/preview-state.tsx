@@ -4,7 +4,7 @@
 // 지금은 시안처럼 브라우저 localStorage에 저장한다.
 // 나중에 DB로 옮길 때 이 파일의 update 함수들을 서버 액션 호출로 바꾸면 된다.
 
-import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { PreviewState } from "@/lib/types";
 
 const KEY = "with-soo-preview-v1";
@@ -19,6 +19,7 @@ export const defaultPreviewState = (): PreviewState => ({
   creatorReplies: {},
   reviewDraft: [],
   reviewSelection: [],
+  tableQuestion: "",
 });
 
 function load(): PreviewState {
@@ -52,19 +53,23 @@ export function PreviewStateProvider({ children }: { children: ReactNode }) {
     setHydrated(true);
   }, []);
 
+  // 최신 상태를 ref로 들고 있어야 update가 저장 성공/실패를 바로(동기로) 알려줄 수 있다.
+  // (setState의 updater는 나중에 실행될 수 있어서 그 안에서 결과를 정하면 늘 true가 된다)
+  const stateRef = useRef(state);
+  useEffect(() => {
+    stateRef.current = state;
+  }, [state]);
+
   const update = useCallback((change: (prev: PreviewState) => PreviewState) => {
-    let ok = true;
-    setState((prev) => {
-      const next = change(prev);
-      try {
-        localStorage.setItem(KEY, JSON.stringify(next));
-        return next;
-      } catch {
-        ok = false;
-        return prev;
-      }
-    });
-    return ok;
+    const next = change(stateRef.current);
+    try {
+      localStorage.setItem(KEY, JSON.stringify(next));
+    } catch {
+      return false;
+    }
+    stateRef.current = next;
+    setState(next);
+    return true;
   }, []);
 
   const reset = useCallback(() => {
@@ -73,7 +78,8 @@ export function PreviewStateProvider({ children }: { children: ReactNode }) {
     } catch {
       /* 무시 */
     }
-    setState(defaultPreviewState());
+    stateRef.current = defaultPreviewState();
+    setState(stateRef.current);
   }, []);
 
   const value = useMemo(() => ({ state, hydrated, update, reset }), [state, hydrated, update, reset]);

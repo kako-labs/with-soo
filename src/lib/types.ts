@@ -103,4 +103,6 @@ export interface PreviewState {
   creatorReplies: Record<string, string>;
   reviewDraft: string[];
   reviewSelection: string[];
+  /** 월말 식탁에 남긴 질문 */
+  tableQuestion: string;
 }
