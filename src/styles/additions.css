@@ -1,7 +1,6 @@
 /* 시안 이후에 추가한 작은 스타일 (11/23~) */
 .shop-link{color:var(--purple);font-weight:600;text-decoration:underline;text-underline-offset:3px}
 .shop-disclosure{font-size:11px;color:#a18fae;line-height:1.6;margin:8px 0 0}
-.stamps{display:grid;grid-template-columns:auto repeat(3,minmax(0,170px));justify-content:start;gap:10px;align-items:center;margin:0 0 18px}.stamps-title{font-size:10px;letter-spacing:1.8px;color:#9d88b0;margin-right:6px}.stamp{display:flex;flex-direction:column;align-items:center;gap:6px;padding:10px 6px;border-radius:14px;border:1.5px dashed #d5c8e3;color:#a99bb3;font-size:11px;line-height:1.35;text-align:center;background:#fff;min-width:0}.stamp img{width:44px;height:44px;border-radius:50%;object-fit:cover;filter:grayscale(1);opacity:.45}.stamp.earned{border-style:solid;border-color:#b9a2d2;color:#6f5a83;background:#f6f1fb}.stamp.earned img{filter:none;opacity:1;box-shadow:0 0 0 2px #fff,0 0 0 3.5px #b9a2d2}.stamp small{display:block;font-size:10px;color:#a18fae;margin-top:2px}@media (max-width:700px){.stamps{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.stamps-title{grid-column:1/-1}}
 
 /* Today: 내 자리 — 다른 팬 사진 묶음과 구분되는 줄 (11/24) */
 .our-photo-grid>button{min-height:104px}

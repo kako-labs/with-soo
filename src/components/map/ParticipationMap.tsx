@@ -13,7 +13,7 @@ import {
 import {
   mapCaptions, mapCategoryMeta, mapStories, type MapCategory,
 } from "@/lib/mock/map";
-import { mapBaseCss, mapEmbeddedCss, recordedMapCss } from "./mapStyles";
+import { mapBaseCss, mapEmbeddedCss, recordedMapCss, storyMapTheme } from "./mapStyles";
 import { storyCardCss } from "./storyCardCss";
 import { usePreview } from "@/lib/preview-state";
 import {
@@ -210,7 +210,7 @@ function MapContent({ embedded, root }: { embedded: boolean; root: ShadowRoot })
   );
   return (
     <>
-      <style>{mapBaseCss + (embedded ? "\n" + mapEmbeddedCss : "") + storyCardCss + recordedMapCss}</style>
+      <style>{mapBaseCss + (embedded ? "\n" + mapEmbeddedCss : "") + storyCardCss + recordedMapCss + storyMapTheme}</style>
       {!embedded && (
         <>
           <a
@@ -315,7 +315,7 @@ function MapContent({ embedded, root }: { embedded: boolean; root: ShadowRoot })
                   ).join(" "),
                 }}>
                   {weeks.map(({ first, last }) => (
-                    <div key={first}>{monthShort.format(displayedMonth)} {first}–{last}</div>
+                    <div key={first}><span className="map-week-label">{monthShort.format(displayedMonth)} {first}–{last}</span></div>
                   ))}
                 </div>
                 {layout.lanes.map(({ category, top, height, standaloneTop, rows: categoryRows }) => (
@@ -327,6 +327,7 @@ function MapContent({ embedded, root }: { embedded: boolean; root: ShadowRoot })
                 ))}
                 <div className="map-row-labels" aria-hidden="true">
                   <div className="map-row-label-column">
+                    <span className="map-axis-label">Challenges</span>
                     {layout.lanes.map(({ category, top, height, standaloneTop, rows: categoryRows }) => (
                       <div key={category} className="map-row-label-group" data-category={category} style={{ top, height }}>
                         <span className="map-row-category">{mapCategoryMeta[category].name}</span>

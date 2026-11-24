@@ -188,3 +188,153 @@ export const recordedMapCss = `
   font-size: 9px;
 }
 `;
+
+
+export const storyMapTheme = `
+.page-heading {
+  align-items: flex-end;
+  margin-bottom: 15px;
+}
+.page-heading h1 {
+  color: #34263e;
+  font: 400 clamp(32px, 4.5vw, 48px)/1 "DM Serif Display", Georgia, serif;
+  letter-spacing: -.036em;
+}
+.title-dot { color: #8b69b0; }
+.month-summary {
+  gap: clamp(10px, 2vw, 23px);
+  padding: 9px 13px;
+  border: 1px solid #e8deee;
+  border-radius: 14px;
+  background: linear-gradient(135deg, #fffdf8, #fcf7ff);
+}
+.month-summary > div {
+  gap: 7px;
+  padding-right: clamp(10px, 2vw, 23px);
+  border-right-color: #eadfec;
+}
+.month-summary strong {
+  color: #573d68;
+  font: 400 clamp(22px, 3vw, 30px)/1 "DM Serif Display", Georgia, serif;
+}
+.month-summary span { color: #675571; }
+.map-card {
+  border: 1px solid #e2d5e9;
+  border-radius: 24px;
+  background: #fffdfa;
+  box-shadow: 0 10px 29px #55416416;
+}
+.toolbar {
+  gap: 12px;
+  border-bottom-color: #e8ddec;
+  background: linear-gradient(115deg, #fffbf2, #fbf6fd 78%);
+}
+.map-month-picker select {
+  padding-inline: 10px;
+  border-color: #dfd1e8;
+  border-radius: 10px;
+  background: #fffdff;
+}
+.filters button { color: #6f5c79; }
+.filters button[aria-pressed="true"] {
+  border-color: #dfcdeb;
+  background: #eee2f5;
+  color: #573777;
+}
+.map-scene[data-recorded] {
+  background-color: #fffcf8;
+  background-image: radial-gradient(circle, #a68bb830 .55px, transparent .85px);
+  background-size: 14px 14px;
+}
+.lane-kitchen { background: linear-gradient(90deg, #f5e6d4aa, #f9eee35c 59%, #fff4e91f); }
+.lane-outside { background: linear-gradient(90deg, #e5eee3ad, #eef6e85c 59%, #edf6e91c); }
+.lane-self { background: linear-gradient(90deg, #efe5f7af, #f4edf963 59%, #f6effa20); }
+.map-scene .week-grid > div {
+  padding-top: 15px;
+  border-left-color: #d8cbdf92;
+  background: linear-gradient(180deg, #f8effa99, #fcf5f480 61px, transparent 62px);
+  color: #735c83;
+  font-weight: 750;
+  letter-spacing: .075em;
+}
+.map-row-label-column {
+  border-right-color: #e1d5e8;
+  background: #fdf7fd;
+  box-shadow: 3px 0 8px #56366a07;
+}
+.map-axis-label {
+  position: absolute;
+  top: 17px;
+  inset-inline: 12px;
+  color: #735b86;
+  font-size: 9px;
+  font-weight: 750;
+  letter-spacing: .075em;
+  text-transform: uppercase;
+}
+.map-row-label-group[data-category="kitchen"] { background: #faf2e6; }
+.map-row-label-group[data-category="outside"] { background: #edf4eb; }
+.map-row-label-group[data-category="self"] { background: #f4edf8; }
+.map-row-title { color: #4c3b56; }
+.map-row-category { color: #634d70; }
+.map-standalone-divider { border-top-color: #b7a6c265; }
+.map-scene .retry-line {
+  stroke-width: 2;
+  stroke-linecap: round;
+  vector-effect: non-scaling-stroke;
+}
+.map-scene .line-kitchen { stroke: #c39a68; }
+.map-scene .line-outside { stroke: #70a28d; }
+.map-scene .line-self { stroke: #a992bf; }
+.map-scene[data-recorded] .moment-node:not([data-day-count]) {
+  border-color: #fffdfa;
+  box-shadow: 0 0 0 3px #fffdf8, 0 0 0 4px #e3d7e7, 0 6px 14px #5e486329;
+}
+.map-scene[data-recorded] .moment-node[data-day-count] {
+  box-shadow: 0 0 0 3px #fffdf8, 4px -4px 0 3px #e4d5ed, 0 7px 15px #55356725;
+}
+.map-scene[data-recorded] .moment-node:is(:hover, :focus-visible, .is-active) {
+  box-shadow: 0 0 0 3px #fffdf8, 0 0 0 5px #c4addb, 0 8px 15px #593b7133;
+}
+.recorded-date {
+  background: #fffaf6;
+  box-shadow: inset 0 0 0 1px #ebdfec;
+  color: #5e466b;
+}
+.map-legend {
+  border-top-color: #eaddec;
+  background: linear-gradient(115deg, #fffbf4, #fbf6fd);
+}
+.map-legend span { color: #6e5a79; }
+dialog.story-card { background: #fffdfa; }
+.sc-head { background: #faf4fb; color: #604875; }
+.sc-date { color: #755786; }
+@media (max-width: 700px) {
+  .page-heading { margin-bottom: 13px; }
+  .month-summary {
+    gap: 0;
+    margin-top: 11px;
+    padding: 9px 6px;
+    border-radius: 13px;
+  }
+  .month-summary > div { padding-right: 7px; }
+  .map-card { border-radius: 19px; }
+  .toolbar { padding: 8px 10px; }
+  .map-axis-label { inset-inline: 8px; }
+}
+.map-scene[data-recorded] { --map-label-width: 146px; }
+.map-scene .map-row-label-column { width: var(--map-label-width); }
+.map-scene .week-grid .map-week-label {
+  position: sticky;
+  left: calc(var(--map-label-width) + 8px);
+  display: block;
+  width: max-content;
+  margin-top: 0;
+  color: inherit;
+  font: inherit;
+  letter-spacing: inherit;
+}
+@media (max-width: 700px) {
+  .map-scene[data-recorded] { --map-label-width: 104px; }
+}
+`;
