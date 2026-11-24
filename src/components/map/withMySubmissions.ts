@@ -55,24 +55,32 @@ export function recordedMoments(state: PreviewState): Moment[] {
     });
 }
 
+export function groupMomentsByDay(moments: Moment[]) {
+  const byDay = new Map<number, Moment[]>();
+  for (const moment of moments) {
+    const day = moment.date.getDate();
+    const photos = byDay.get(day) ?? [];
+    photos.push(moment);
+    byDay.set(day, photos);
+  }
+  return [...byDay].sort(([a], [b]) => a - b).map(([day, photos]) => ({ day, photos }));
+}
+
 const DATE_SPACING = 152;
 const ROW_HEIGHT = 108;
 
 export function positionRecordedMonth(moments: Moment[], days: number) {
-  const challenges = new Map<string, { story: Moment["s"]; photosByDay: Map<number, Moment[]> }>();
-
+  const byChallenge = new Map<string, Moment[]>();
   for (const moment of moments) {
-    const row = challenges.get(moment.s.id) ?? { story: moment.s, photosByDay: new Map<number, Moment[]>() };
-    const day = moment.date.getDate();
-    const photos = row.photosByDay.get(day) ?? [];
+    const photos = byChallenge.get(moment.s.id) ?? [];
     photos.push(moment);
-    row.photosByDay.set(day, photos);
-    challenges.set(moment.s.id, row);
+    byChallenge.set(moment.s.id, photos);
   }
 
   const earlierDates = Array.from({ length: days + 1 }, (): number[] => []);
-  const rows = [...challenges.values()].map(({ story, photosByDay }) => {
-    const groups = [...photosByDay].sort(([a], [b]) => a - b).map(([day, photos]) => ({ day, photos }));
+  const rows = [...byChallenge.values()].map((photos) => {
+    const story = photos[0].s;
+    const groups = groupMomentsByDay(photos);
     // Leave space between consecutive dates in the same row, expanding the shared calendar only when necessary.
     for (let i = 1; i < groups.length; i++) {
       earlierDates[groups[i].day].push(groups[i - 1].day);
