@@ -46,7 +46,7 @@ export function recordedMoments(state: PreviewState): Moment[] {
         key: "local-" + sub.id,
         submissionId: sub.id,
         s: { id: sub.challenge, category: challenge?.category ?? "self", title: challenge?.short ?? title },
-        e: { day: date.getDate(), title, note: sub.note, image: sub.image || challenge?.cover },
+        e: { day: date.getDate(), title, note: sub.note, image: sub.image || null },
         date,
         index,
         caption: title,
