@@ -55,32 +55,26 @@ export function recordedMoments(state: PreviewState): Moment[] {
     });
 }
 
-export function groupMomentsByDay(moments: Moment[]) {
-  const byDay = new Map<number, Moment[]>();
-  for (const moment of moments) {
-    const day = moment.date.getDate();
-    const photos = byDay.get(day) ?? [];
-    photos.push(moment);
-    byDay.set(day, photos);
-  }
-  return [...byDay].sort(([a], [b]) => a - b).map(([day, photos]) => ({ day, photos }));
-}
-
 const DATE_SPACING = 152;
 const ROW_HEIGHT = 108;
+const STANDALONE_SPACING = 86;
+const STANDALONE_ROW_HEIGHT = 112;
 
 export function positionRecordedMonth(moments: Moment[], days: number) {
-  const byChallenge = new Map<string, Moment[]>();
+  const challenges = new Map<string, { story: Moment["s"]; photosByDay: Map<number, Moment[]> }>();
+
   for (const moment of moments) {
-    const photos = byChallenge.get(moment.s.id) ?? [];
+    const row = challenges.get(moment.s.id) ?? { story: moment.s, photosByDay: new Map<number, Moment[]>() };
+    const day = moment.date.getDate();
+    const photos = row.photosByDay.get(day) ?? [];
     photos.push(moment);
-    byChallenge.set(moment.s.id, photos);
+    row.photosByDay.set(day, photos);
+    challenges.set(moment.s.id, row);
   }
 
   const earlierDates = Array.from({ length: days + 1 }, (): number[] => []);
-  const rows = [...byChallenge.values()].map((photos) => {
-    const story = photos[0].s;
-    const groups = groupMomentsByDay(photos);
+  const rows = [...challenges.values()].map(({ story, photosByDay }) => {
+    const groups = [...photosByDay].sort(([a], [b]) => a - b).map(([day, photos]) => ({ day, photos }));
     // Leave space between consecutive dates in the same row, expanding the shared calendar only when necessary.
     for (let i = 1; i < groups.length; i++) {
       earlierDates[groups[i].day].push(groups[i - 1].day);
@@ -102,14 +96,34 @@ export function positionRecordedMonth(moments: Moment[], days: number) {
   });
 
   let height = 62;
-  const lanes = (Object.keys(mapCategoryMeta) as MapCategory[]).map((category) => {
+  const usedCategories = new Set(rows.map((row) => row.story.category));
+  const categories = (Object.keys(mapCategoryMeta) as MapCategory[]).filter((category) => usedCategories.has(category));
+  const lanes = categories.map((category) => {
     const top = height;
-    const categoryRows = rows.filter((row) => row.story.category === category)
-      .map((row, index) => ({ ...row, y: top + 88 + index * ROW_HEIGHT }));
-    const laneHeight = categoryRows.length ? 42 + categoryRows.length * ROW_HEIGHT : 64;
+    const categoryRows = rows.filter((row) => row.story.category === category);
+    const connected = categoryRows.filter((row) => row.groups.length > 1)
+      .map((row, index) => ({ ...row, y: top + 88 + index * ROW_HEIGHT, standalone: false }));
+    const singleDates = categoryRows.filter((row) => row.groups.length === 1)
+      .sort((a, b) => a.groups[0].day - b.groups[0].day);
+    const lastXByTrack: number[] = [];
+    const standaloneTop = top + 42 + connected.length * ROW_HEIGHT + (connected.length && singleDates.length ? 8 : 0);
+    const standalone = singleDates.map((row) => {
+      const x = dayX[row.groups[0].day];
+      const available = lastXByTrack.findIndex((lastX) => x - lastX >= STANDALONE_SPACING);
+      const track = available === -1 ? lastXByTrack.length : available;
+      lastXByTrack[track] = x;
+      return { ...row, y: standaloneTop + 39 + track * STANDALONE_ROW_HEIGHT, standalone: true };
+    });
+    const laneHeight = standalone.length
+      ? standaloneTop - top + lastXByTrack.length * STANDALONE_ROW_HEIGHT + 6
+      : Math.max(64, 42 + connected.length * ROW_HEIGHT);
     height += laneHeight;
-    return { category, top, height: laneHeight, rows: categoryRows };
+    return {
+      category, top, height: laneHeight,
+      standaloneTop: standalone.length ? standaloneTop : undefined,
+      rows: [...connected, ...standalone],
+    };
   });
 
-  return { lanes, height, width: MAP_WIDTH + expansion, expansion, dayX, weekEdges };
+  return { lanes, height: Math.max(224, height), width: MAP_WIDTH + expansion, expansion, dayX, weekEdges };
 }

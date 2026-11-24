@@ -13,11 +13,11 @@ import {
 import {
   mapCaptions, mapCategoryMeta, mapStories, type MapCategory,
 } from "@/lib/mock/map";
-import { mapBaseCss, mapEmbeddedCss, recordedMapCss, mapAlbumCss } from "./mapStyles";
+import { mapBaseCss, mapEmbeddedCss, recordedMapCss } from "./mapStyles";
 import { storyCardCss } from "./storyCardCss";
 import { usePreview } from "@/lib/preview-state";
 import {
-  MAP_FIRST_DAY, MAP_LAST_DAY, MAP_WIDTH, groupMomentsByDay, monthNumber, monthStart, positionRecordedMonth, recordedMoments, type Moment,
+  MAP_FIRST_DAY, MAP_LAST_DAY, MAP_WIDTH, monthNumber, monthStart, positionRecordedMonth, recordedMoments, type Moment,
 } from "./withMySubmissions";
 import { useOpenCompose } from "@/components/compose/useOpenCompose";
 
@@ -63,9 +63,7 @@ function exampleMoments(): Moment[] {
 const pct = (v: number, total: number) => `${(v / total) * 100}%`;
 const nodeColor = (color: string) => ({ "--node-color": color }) as CSSProperties;
 
-type HistoryView = "date" | "challenge";
-type Detail = { kind: "moment"; key: string } | { kind: "day"; photos: Moment[] } | null;
-const longDate = new Intl.DateTimeFormat("en-US", { weekday: "long", month: "long", day: "numeric" });
+type Detail = { kind: "moment"; key: string } | null;
 
 const PAPER_NODE = (
   <span className="paper-node">
@@ -80,14 +78,12 @@ const PAPER_NODE = (
 function MapContent({ embedded, root }: { embedded: boolean; root: ShadowRoot }) {
   const [monthChoice, setMonthChoice] = useState<number | null>(null);
   const [filter, setFilter] = useState<Filter>("all");
-  const [view, setView] = useState<HistoryView>("date");
   const [selected, setSelected] = useState<string | null>(null);
   // 시안 lastKeys: 직전 화면에 있던 점 (없던 점에 is-new)
   const [lastKeys, setLastKeys] = useState<Set<string>>(() => new Set());
   const [detail, setDetail] = useState<Detail>(null);
   const [detailSeq, setDetailSeq] = useState(0);
   const dialogRef = useRef<HTMLDialogElement>(null);
-  const openerRef = useRef<HTMLElement | null>(null);
   const windowRef = useRef<HTMLDivElement>(null);
   const selectedRef = useRef<string | null>(null);
 
@@ -116,7 +112,6 @@ function MapContent({ embedded, root }: { embedded: boolean; root: ShadowRoot })
   const sceneWidth = layout.width;
   const match = useCallback((m: Moment) => filter === "all" || m.s.category === filter, [filter]);
   const shown = all.filter(match);
-  const albumDays = groupMomentsByDay(shown);
   const activityCount = new Set(all.map((m) => m.s.id)).size;
   const replies = all.filter((m) => m.reply).length;
   const returns = all.filter((m) => m.index > 0).length;
@@ -127,15 +122,15 @@ function MapContent({ embedded, root }: { embedded: boolean; root: ShadowRoot })
 
   useEffect(() => {
     const viewport = windowRef.current;
-    if (view !== "challenge" || !viewport) return;
+    if (!viewport) return;
 
     // Start near the most recent photo on a narrow map.
     if (window.innerWidth <= 700 && latestX !== undefined) {
-      viewport.scrollLeft = latestX / sceneWidth * viewport.scrollWidth - viewport.clientWidth * 0.65;
+      viewport.scrollLeft = latestX / sceneWidth * viewport.scrollWidth - (viewport.clientWidth - 52);
     } else {
       viewport.scrollLeft = example && window.innerWidth <= 700 ? 90 : 0;
     }
-  }, [activeMonth, example, latestX, sceneWidth, view]);
+  }, [activeMonth, example, latestX, sceneWidth]);
 
   // 서랍(dialog) 열기
   useEffect(() => {
@@ -151,11 +146,6 @@ function MapContent({ embedded, root }: { embedded: boolean; root: ShadowRoot })
     const d = dialogRef.current;
     if (!d) return;
     const onClose = () => {
-      const opener = openerRef.current;
-      if (opener?.isConnected) {
-        opener.focus({ preventScroll: true });
-        return;
-      }
       const key = selectedRef.current;
       const b = key ? root.querySelector<HTMLElement>(`.moment-node[data-attempts~="${CSS.escape(key)}"]`) : null;
       b?.focus({ preventScroll: true });
@@ -175,10 +165,9 @@ function MapContent({ embedded, root }: { embedded: boolean; root: ShadowRoot })
 
   const touch = () => setLastKeys(new Set(all.map((m) => m.key)));
 
-  const openMoment = (key: string, opener?: HTMLElement) => {
+  const openMoment = (key: string) => {
     const m = history.find((a) => a.key === key);
     if (!m) return;
-    if (opener) openerRef.current = opener;
     touch();
     setSelected(key);
     if (!match(m)) setFilter("all");
@@ -186,16 +175,6 @@ function MapContent({ embedded, root }: { embedded: boolean; root: ShadowRoot })
     setDetail({ kind: "moment", key });
     setDetailSeq((n) => n + 1);
   };
-  const openDay = (photos: Moment[], opener: HTMLElement) => {
-    if (photos.length === 1) {
-      openMoment(photos[0].key, opener);
-      return;
-    }
-    openerRef.current = opener;
-    setDetail({ kind: "day", photos });
-    setDetailSeq((n) => n + 1);
-  };
-
   // 「다시 해보기」 — 같은 도전의 사진 올리기 창을 바로 연다 (11/23: 미리보기 안내 대신 실제 올리기)
   const openRetry = (moment?: Moment) => {
     dialogRef.current?.close();
@@ -216,7 +195,6 @@ function MapContent({ embedded, root }: { embedded: boolean; root: ShadowRoot })
   );
   const current = detail?.kind === "moment" ? history.find((a) => a.key === detail.key) : undefined;
   const thread = current ? history.filter((a) => a.s.id === current.s.id) : [];
-  const dayDetail = detail?.kind === "day" ? detail.photos : null;
 
   const filterButton = (id: Filter, label: ReactNode) => (
     <button
@@ -232,7 +210,7 @@ function MapContent({ embedded, root }: { embedded: boolean; root: ShadowRoot })
   );
   return (
     <>
-      <style>{mapBaseCss + (embedded ? "\n" + mapEmbeddedCss : "") + storyCardCss + recordedMapCss + mapAlbumCss}</style>
+      <style>{mapBaseCss + (embedded ? "\n" + mapEmbeddedCss : "") + storyCardCss + recordedMapCss}</style>
       {!embedded && (
         <>
           <a
@@ -307,10 +285,6 @@ function MapContent({ embedded, root }: { embedded: boolean; root: ShadowRoot })
                 </select>
               </label>
             ) : null}
-            <div className="map-view-choice" role="group" aria-label="View participation history">
-              <button type="button" aria-pressed={view === "date"} onClick={() => setView("date")}>By date</button>
-              <button type="button" aria-pressed={view === "challenge"} onClick={() => setView("challenge")}>By challenge</button>
-            </div>
             <div className="filters" role="group" aria-label="Filter moments">
               {filterButton("all", <>Everything <span id="all-count">{all.length}</span></>)}
               {filterButton("kitchen", <><i className="color-dot kitchen" />Kitchen</>)}
@@ -318,151 +292,127 @@ function MapContent({ embedded, root }: { embedded: boolean; root: ShadowRoot })
               {filterButton("self", <><i className="color-dot self" />For me</>)}
             </div>
           </div>
-          {view === "date" ? (
-            <section className="map-date-album" aria-label={monthLabel + " photo album"}>
-              {albumDays.map(({ day, photos }) => {
-                const date = photos[0].date;
-                const note = photos.some((photo) => photo.reply);
-                const previews = photos.slice(-2);
-                const description = photos.length === 1 ? photos[0].s.title : photos.length + " moments";
-                return (
-                  <button
-                    key={day}
-                    type="button"
-                    className="album-day"
-                    data-day={day}
-                    data-moments={photos.length}
-                    aria-haspopup="dialog"
-                    aria-label={longDate.format(date) + ", " + description + (note ? ", Soo left a note" : "")}
-                    onClick={(event) => openDay(photos, event.currentTarget)}
-                  >
-                    <span className="album-cover" data-pair={previews.length > 1 || undefined}>
-                      {previews.map((photo) => (
-                        <span className="album-picture" key={photo.key}>
-                          {photo.e.image ? <img src={photo.e.image} alt="" /> : PAPER_NODE}
-                        </span>
-                      ))}
-                      {note && <img className="album-soo" src="/assets/soo-story.jpg" alt="" />}
-                    </span>
-                    <span className="album-caption">
-                      <time dateTime={date.toISOString()}>{shortDate.format(date)}</time>
-                      {photos.length > 1 && <span>{photos.length} moments</span>}
-                    </span>
-                  </button>
-                );
-              })}
-              {!albumDays.length && (
-                <p className="album-empty">{hydrated ? "No moments in this part of your story yet." : "Loading your moments…"}</p>
-              )}
-            </section>
-          ) : (
-            <>
-              <div id="map-view">
-                <div
-                  className="map-viewport"
-                  id="map-window"
-                  ref={windowRef}
-                  tabIndex={0}
-                  aria-label={monthLabel + " map. Each row is one challenge. Scroll sideways to browse dates."}
-                >
-                  <div
-                    className="map-scene" id="map-scene" data-recorded
-                    style={{
-                      "--recorded-map-height": layout.height + "px",
-                      "--recorded-map-expansion": Math.round(layout.expansion) + "px",
-                    } as CSSProperties}
-                  >
-                    <div className="week-grid" aria-hidden="true" style={{
-                      left: pct(MAP_FIRST_DAY, sceneWidth),
-                      right: pct(MAP_WIDTH - MAP_LAST_DAY, sceneWidth),
-                      gridTemplateColumns: weeks.map(({ first, last }) =>
-                        `minmax(0, ${layout.weekEdges[last] - layout.weekEdges[first - 1]}fr)`
-                      ).join(" "),
-                    }}>
-                      {weeks.map(({ first, last }) => (
-                        <div key={first}>{monthShort.format(displayedMonth)} {first}–{last}</div>
-                      ))}
-                    </div>
-                    {layout.lanes.map(({ category, top, height }) => (
-                      <div key={category} className={`lane lane-${category}`} style={{ top, height }} aria-hidden="true" />
-                    ))}
-                    <div className="map-row-labels" aria-hidden="true">
-                      <div className="map-row-label-column">
-                        {layout.lanes.map(({ category, top, height, rows: categoryRows }) => (
-                          <div key={category} className="map-row-label-group" data-category={category} style={{ top, height }}>
-                            <span className="map-row-category">{mapCategoryMeta[category].name}</span>
-                            {categoryRows.map(({ story, y }) => (
-                              <span key={story.id} className="map-row-title" style={{ top: y - top }}>{story.title}</span>
-                            ))}
-                          </div>
+          <div id="map-view">
+            <div
+              className="map-viewport"
+              id="map-window"
+              ref={windowRef}
+              tabIndex={0}
+              aria-label={monthLabel + " map. Lines connect repeat attempts. Other moments are grouped by category. Scroll sideways to browse dates."}
+            >
+              <div
+                className="map-scene" id="map-scene" data-recorded
+                style={{
+                  "--recorded-map-height": layout.height + "px",
+                  "--recorded-map-expansion": Math.round(layout.expansion) + "px",
+                } as CSSProperties}
+              >
+                <div className="week-grid" aria-hidden="true" style={{
+                  left: pct(MAP_FIRST_DAY, sceneWidth),
+                  right: pct(MAP_WIDTH - MAP_LAST_DAY, sceneWidth),
+                  gridTemplateColumns: weeks.map(({ first, last }) =>
+                    `minmax(0, ${layout.weekEdges[last] - layout.weekEdges[first - 1]}fr)`
+                  ).join(" "),
+                }}>
+                  {weeks.map(({ first, last }) => (
+                    <div key={first}>{monthShort.format(displayedMonth)} {first}–{last}</div>
+                  ))}
+                </div>
+                {layout.lanes.map(({ category, top, height, standaloneTop, rows: categoryRows }) => (
+                  <div key={category} className={`lane lane-${category}`} style={{ top, height }} aria-hidden="true">
+                    {standaloneTop !== undefined && categoryRows.some((row) => !row.standalone) && (
+                      <div className="map-standalone-divider" style={{ top: standaloneTop - top }} />
+                    )}
+                  </div>
+                ))}
+                <div className="map-row-labels" aria-hidden="true">
+                  <div className="map-row-label-column">
+                    {layout.lanes.map(({ category, top, height, standaloneTop, rows: categoryRows }) => (
+                      <div key={category} className="map-row-label-group" data-category={category} style={{ top, height }}>
+                        <span className="map-row-category">{mapCategoryMeta[category].name}</span>
+                        {categoryRows.filter((row) => !row.standalone).map(({ story, y }) => (
+                          <span key={story.id} className="map-row-title" style={{ top: y - top }}>{story.title}</span>
                         ))}
+                        {standaloneTop !== undefined && categoryRows.some((row) => !row.standalone) && (
+                          <span className="map-row-title map-standalone-label" style={{ top: standaloneTop + 39 - top }}>
+                            More moments
+                          </span>
+                        )}
                       </div>
-                    </div>
-                    <svg id="connections" viewBox={`0 0 ${sceneWidth} ${layout.height}`} preserveAspectRatio="none" aria-hidden="true">
-                      {paths}
-                    </svg>
-                    <div id="map-nodes">
-                      {rows.flatMap(({ story, y, groups }) => groups.map(({ day, photos }) => {
-                        const m = photos.findLast((moment) => moment.reply) ?? photos[photos.length - 1];
-                        const pile = photos.length > 1;
-                        const pressed = photos.some((photo) => photo.key === selected);
-                        const known = photos.some((photo) => lastKeys.has(photo.key));
-                        const count = pile ? photos.length + " photos" : "attempt " + (m.index + 1);
-                        return (
-                          <button
-                            key={story.id + "-" + day}
-                            className={`moment-node ${match(m) ? "" : "dim"} ${pressed ? "is-active" : ""} ${known ? "" : "is-new"}`}
-                            data-moment={m.key}
-                            data-attempts={photos.map((photo) => photo.key).join(" ")}
-                            data-challenge={story.id}
-                            data-day-count={pile ? photos.length : undefined}
-                            style={{
-                              left: pct(layout.dayX[day], sceneWidth),
-                              top: pct(y, layout.height),
-                              ...nodeColor(mapCategoryMeta[story.category].color),
-                            }}
-                            title={`${pile ? story.title : m.caption} · ${shortDate.format(m.date)}`}
-                            aria-label={`${shortDate.format(m.date)}: ${story.title}, ${count}${m.reply ? ", Soo left a note" : ""}`}
-                            aria-pressed={pressed}
-                            onClick={(event) => openMoment(m.key, event.currentTarget)}
-                          >
-                            <span className="node-photo">{m.e.image ? <img src={m.e.image} alt="" /> : PAPER_NODE}</span>
-                            {m.reply && (
-                              <span className="soo-pin">
-                                <img src="/assets/soo-story.jpg" alt="Soo left a note" />
-                              </span>
-                            )}
-                            {pile && <span className="map-day-count">{photos.length} photos</span>}
-                            <time className="recorded-date" dateTime={m.date.toISOString()}>{shortDate.format(m.date)}</time>
-                          </button>
-                        );
-                      }))}
-                    </div>
-                    <div id="map-empty" hidden={shown.length > 0}>
-                      {hydrated ? "No moments in this part of your story yet." : "Loading your moments…"}
-                    </div>
+                    ))}
                   </div>
                 </div>
-                <p className="mobile-hint">Swipe to explore · Tap a photo</p>
-              </div>
-              <div className="map-legend">
-                <div>
-                  <span>
-                    <i className="legend-photo" />A moment
-                  </span>
-                  <span>
-                    <i className="legend-line" />
-                    Tried again
-                  </span>
-                  <span>
-                    <img src="/assets/soo-story.jpg" alt="" />
-                    Note from Soo
-                  </span>
+                <svg id="connections" viewBox={`0 0 ${sceneWidth} ${layout.height}`} preserveAspectRatio="none" aria-hidden="true">
+                  {paths}
+                </svg>
+                <div id="map-nodes">
+                  {rows.flatMap(({ story, y, standalone, groups }) => groups.map(({ day, photos }) => {
+                    const m = photos.findLast((moment) => moment.reply) ?? photos[photos.length - 1];
+                    const pile = photos.length > 1;
+                    const pressed = photos.some((photo) => photo.key === selected);
+                    const known = photos.some((photo) => lastKeys.has(photo.key));
+                    const count = pile ? photos.length + " photos" : "attempt " + (m.index + 1);
+                    return (
+                      <button
+                        key={story.id + "-" + day}
+                        className={`moment-node ${match(m) ? "" : "dim"} ${pressed ? "is-active" : ""} ${known ? "" : "is-new"}`}
+                        data-moment={m.key}
+                        data-attempts={photos.map((photo) => photo.key).join(" ")}
+                        data-challenge={story.id}
+                        data-standalone={standalone || undefined}
+                        data-day-count={pile ? photos.length : undefined}
+                        style={{
+                          left: pct(layout.dayX[day], sceneWidth),
+                          top: pct(y, layout.height),
+                          ...nodeColor(mapCategoryMeta[story.category].color),
+                        }}
+                        title={`${pile ? story.title : m.caption} · ${shortDate.format(m.date)}`}
+                        aria-label={`${shortDate.format(m.date)}: ${story.title}, ${count}${m.reply ? ", Soo left a note" : ""}`}
+                        aria-pressed={pressed}
+                        onClick={() => openMoment(m.key)}
+                      >
+                        <span className="node-photo">{m.e.image ? <img src={m.e.image} alt="" /> : PAPER_NODE}</span>
+                        {m.reply && (
+                          <span className="soo-pin">
+                            <img src="/assets/soo-story.jpg" alt="Soo left a note" />
+                          </span>
+                        )}
+                        {pile && <span className="map-day-count">{photos.length} photos</span>}
+                        {standalone ? (
+                          <span className="map-standalone-caption">
+                            <strong>{story.title}</strong>
+                            <time className="recorded-date" dateTime={m.date.toISOString()}>{shortDate.format(m.date)}</time>
+                          </span>
+                        ) : (
+                          <time className="recorded-date" dateTime={m.date.toISOString()}>{shortDate.format(m.date)}</time>
+                        )}
+                      </button>
+                    );
+                  }))}
                 </div>
-                <span className="map-tip">Tap a photo to open it</span>
+                <div id="map-empty" hidden={shown.length > 0}>
+                  {hydrated ? "No moments in this part of your story yet." : "Loading your moments…"}
+                </div>
               </div>
-            </>
-          )}
+            </div>
+            <p className="mobile-hint">Swipe to explore · Tap a photo</p>
+          </div>
+          <div className="map-legend">
+            <div>
+              <span>
+                <i className="legend-photo" />A moment
+              </span>
+              <span>
+                <i className="legend-line" />
+                Tried again
+              </span>
+              <span>
+                <img src="/assets/soo-story.jpg" alt="" />
+                Note from Soo
+              </span>
+            </div>
+            <span className="map-tip">Tap a photo to open it</span>
+          </div>
         </section>
         <section className="reflection">
           <div className="reflection-art" aria-hidden="true">
@@ -494,35 +444,6 @@ function MapContent({ embedded, root }: { embedded: boolean; root: ShadowRoot })
       </main>
       {/* 사진을 누르면 가운데 카드로 (11/24: 오른쪽 서랍 대신). 아래 줄에 그 도전의 이야기가 이어진다 */}
       <dialog id="story-dialog" className="story-card" ref={dialogRef} aria-labelledby="story-title">
-        {dayDetail && (
-          <div className="sc">
-            <div className="sc-head album-dialog-heading">
-              <h2 id="story-title">{longDate.format(dayDetail[0].date)}</h2>
-              <button className="close" aria-label="Close moment" onClick={closeDetail}>×</button>
-            </div>
-            <div className="album-day-list">
-              {dayDetail.map((photo) => (
-                <button
-                  key={photo.key}
-                  type="button"
-                  className="album-day album-day-option"
-                  aria-label={photo.e.note || photo.e.title || photo.s.title}
-                  onClick={() => openMoment(photo.key)}
-                >
-                  <span className="album-cover">
-                    <span className="album-picture">
-                      {photo.e.image ? <img src={photo.e.image} alt="" /> : PAPER_NODE}
-                    </span>
-                  </span>
-                  <span className="album-option-label">
-                    <strong>{photo.e.note || photo.e.title || photo.s.title}</strong>
-                    <span>{photo.s.title}</span>
-                  </span>
-                </button>
-              ))}
-            </div>
-          </div>
-        )}
         {current && (
           <div className="sc">
             <div className="sc-head">
