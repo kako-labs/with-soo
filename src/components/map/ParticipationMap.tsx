@@ -11,12 +11,14 @@ import {
   useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type DetailedHTMLProps, type HTMLAttributes, type ReactNode,
 } from "react";
 import {
-  mapCaptions, mapCategoryMeta, mapRows, type MapCategory, type MapEvent, type MapStory,
+  mapCaptions, mapCategoryMeta, mapRows, mapStories, type MapCategory,
 } from "@/lib/mock/map";
-import { mapBaseCss, mapEmbeddedCss } from "./mapStyles";
+import { mapBaseCss, mapEmbeddedCss, recordedMapCss } from "./mapStyles";
 import { storyCardCss } from "./storyCardCss";
 import { usePreview } from "@/lib/preview-state";
-import { withMySubmissions } from "./withMySubmissions";
+import {
+  MAP_FIRST_DAY, MAP_LAST_DAY, MAP_WIDTH, monthNumber, monthStart, positionRecordedMonth, recordedMoments, type Moment,
+} from "./withMySubmissions";
 import { useOpenCompose } from "@/components/compose/useOpenCompose";
 
 /** 지도 이야기 → 도전 */
@@ -35,21 +37,14 @@ declare module "react" {
 
 type Filter = "all" | MapCategory;
 
-interface Moment {
-  key: string;
-  s: MapStory;
-  e: MapEvent;
-  index: number;
-  x: number;
-  y: number;
-  caption: string;
-  reply?: MapEvent;
-}
+const shortDate = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric" });
+const monthTitle = new Intl.DateTimeFormat("en-US", { month: "long", year: "numeric" });
+const monthShort = new Intl.DateTimeFormat("en-US", { month: "short" });
+const exampleMonth = new Date(2026, 11, 1);
 
-/** 시안 moments(): week 주까지의 시도 하나하나 */
-function momentsFor(stories: MapStory[], week: number): Moment[] {
-  const cutoff = week * 7;
-  return stories
+function exampleMoments(): Moment[] {
+  const cutoff = 28;
+  return mapStories
     .flatMap((s) => {
       const attempts = s.events.filter((e) => e.type !== "reply");
       return attempts.map((e, i) => ({
@@ -57,6 +52,7 @@ function momentsFor(stories: MapStory[], week: number): Moment[] {
         s,
         e,
         index: i,
+        date: new Date(2026, 11, e.day),
         x: 205 + ((e.day - 0.5) / 28) * 860,
         y: mapRows[s.id],
         caption: e.caption ?? mapCaptions[s.id]?.[i] ?? e.title ?? s.title,
@@ -84,8 +80,7 @@ const PAPER_NODE = (
 );
 
 function MapContent({ embedded, root }: { embedded: boolean; root: ShadowRoot }) {
-  // 11/23 정리: 주차 슬라이더·성장 재생·목록 보기는 뺐다. 늘 한 달 전체를 보여 준다.
-  const week = 4;
+  const [monthChoice, setMonthChoice] = useState<number | null>(null);
   const [filter, setFilter] = useState<Filter>("all");
   const [selected, setSelected] = useState<string | null>(null);
   // 시안 lastKeys: 직전 화면에 있던 점 (없던 점에 is-new)
@@ -96,28 +91,49 @@ function MapContent({ embedded, root }: { embedded: boolean; root: ShadowRoot })
   const windowRef = useRef<HTMLDivElement>(null);
   const selectedRef = useRef<string | null>(null);
 
-  const { state } = usePreview();
+  const { state, hydrated } = usePreview();
   const openCompose = useOpenCompose();
-  const stories = useMemo(() => withMySubmissions(state), [state]);
-  const all = useMemo(() => momentsFor(stories, week), [stories, week]);
+  const recorded = useMemo(() => recordedMoments(state), [state]);
+  const months = useMemo(() => [...new Set(recorded.map((m) => monthNumber(m.date)))].reverse(), [recorded]);
+  const example = hydrated && recorded.length === 0;
+  const activeMonth = monthChoice !== null && months.includes(monthChoice)
+    ? monthChoice
+    : months[0] ?? monthNumber(new Date());
+  const displayedMonth = example ? exampleMonth : monthStart(activeMonth);
+  const monthLabel = monthTitle.format(displayedMonth);
+  const days = example ? 28 : new Date(displayedMonth.getFullYear(), displayedMonth.getMonth() + 1, 0).getDate();
+  const weeks = Array.from({ length: Math.ceil(days / 7) }, (_, i) => ({
+    first: i * 7 + 1,
+    last: Math.min(days, (i + 1) * 7),
+  }));
+  const thisMonth = recorded.filter((m) => monthNumber(m.date) === activeMonth);
+  const latestDay = thisMonth.at(-1)?.date.getDate();
+  const layout = positionRecordedMonth(thisMonth, days);
+  const all = example ? exampleMoments() : layout.moments;
+  const history = example ? all : recorded;
+  const sceneHeight = example ? 600 : layout.height;
   const match = useCallback((m: Moment) => filter === "all" || m.s.category === filter, [filter]);
   const shown = all.filter(match);
   const activityCount = new Set(all.map((m) => m.s.id)).size;
   const replies = all.filter((m) => m.reply).length;
-  const returns = all.length - activityCount;
+  const returns = all.filter((m) => m.index > 0).length;
 
   useEffect(() => {
     selectedRef.current = selected;
   }, [selected]);
 
-  // 화면이 좁으면 처음에 조금 옆으로 (시안과 같음)
   useEffect(() => {
-    if (window.innerWidth <= 700) {
-      requestAnimationFrame(() => {
-        if (windowRef.current) windowRef.current.scrollLeft = 90;
-      });
+    const viewport = windowRef.current;
+    if (!viewport) return;
+
+    // Start near the most recent photo on a narrow map.
+    if (window.innerWidth <= 700 && latestDay) {
+      const position = MAP_FIRST_DAY + (MAP_LAST_DAY - MAP_FIRST_DAY) * (latestDay - 0.5) / days;
+      viewport.scrollLeft = position / MAP_WIDTH * viewport.scrollWidth - viewport.clientWidth * 0.65;
+    } else {
+      viewport.scrollLeft = example && window.innerWidth <= 700 ? 90 : 0;
     }
-  }, []);
+  }, [activeMonth, days, example, latestDay]);
 
   // 서랍(dialog) 열기
   useEffect(() => {
@@ -153,18 +169,20 @@ function MapContent({ embedded, root }: { embedded: boolean; root: ShadowRoot })
   const touch = () => setLastKeys(new Set(all.map((m) => m.key)));
 
   const openMoment = (key: string) => {
-    const m = all.find((a) => a.key === key);
+    const m = history.find((a) => a.key === key);
     if (!m) return;
     touch();
     setSelected(key);
     if (!match(m)) setFilter("all");
+    if (!example && monthNumber(m.date) !== activeMonth) setMonthChoice(monthNumber(m.date));
     setDetail({ kind: "moment", key });
     setDetailSeq((n) => n + 1);
   };
   // 「다시 해보기」 — 같은 도전의 사진 올리기 창을 바로 연다 (11/23: 미리보기 안내 대신 실제 올리기)
-  const openRetry = (id: string) => {
+  const openRetry = (moment?: Moment) => {
     dialogRef.current?.close();
-    openCompose({ challengeId: CHALLENGE_FOR_STORY[id] ?? "comfort" });
+    const challengeId = moment ? (moment.submissionId ? moment.s.id : CHALLENGE_FOR_STORY[moment.s.id]) : undefined;
+    openCompose({ challengeId: challengeId ?? "comfort", parentId: moment?.submissionId ?? "" });
   };
   const closeDetail = () => dialogRef.current?.close();
 
@@ -175,7 +193,7 @@ function MapContent({ embedded, root }: { embedded: boolean; root: ShadowRoot })
   for (const [cat, meta] of Object.entries(mapCategoryMeta) as [MapCategory, (typeof mapCategoryMeta)[MapCategory]][]) {
     const catMoments = all.filter((m) => m.s.category === cat);
     if (!catMoments.length) continue;
-    roots.push(
+    if (example) roots.push(
       <span
         key={"root-" + cat}
         className="root-dot"
@@ -185,39 +203,40 @@ function MapContent({ embedded, root }: { embedded: boolean; root: ShadowRoot })
         }}
       />,
     );
-    for (const s of stories.filter((st) => st.category === cat)) {
-      const thread = all.filter((m) => m.s.id === s.id);
+    for (const storyId of new Set(catMoments.map((m) => m.s.id))) {
+      const thread = catMoments.filter((m) => m.s.id === storyId);
       const first = thread[0];
       if (!first) continue;
       const dim = filter !== "all" && filter !== cat ? "dim" : "";
-      paths.push(
+      if (example) paths.push(
         <path
-          key={"o-" + s.id}
+          key={"o-" + storyId}
           className={`line-${cat} origin ${dim}`}
           d={`M170 ${meta.y} C225 ${meta.y},${first.x - 85} ${first.y},${first.x} ${first.y}`}
         />,
       );
       thread.slice(1).forEach((m, i) => {
         const prev = thread[i];
+        const curve = example ? 80 : (m.x - prev.x) / 2;
         paths.push(
           <path
             key={"r-" + m.key}
             className={`line-${cat} ${dim} retry-line`}
-            data-thread={s.id}
-            d={`M${prev.x} ${prev.y} C${prev.x + 80} ${prev.y},${m.x - 80} ${m.y},${m.x} ${m.y}`}
+            data-thread={storyId}
+            d={`M${prev.x} ${prev.y} C${prev.x + curve} ${prev.y},${m.x - curve} ${m.y},${m.x} ${m.y}`}
           />,
         );
       });
       const tagStyle = thread.length > 1
         ? { left: pct((thread[0].x + thread[1].x) / 2, 1120), top: pct(first.y - 22, 600) }
         : undefined;
-      if (tagStyle && s.id === "chicken" && (filter === "all" || filter === cat))
+      if (example && tagStyle && storyId === "chicken" && (filter === "all" || filter === cat))
         tags.push(
           <span key="tag-chicken" className="thread-tag" style={tagStyle}>
             <i>↻</i>Came back to this
           </span>,
         );
-      if (tagStyle && s.id === "walk" && (filter === "all" || filter === cat))
+      if (example && tagStyle && storyId === "walk" && (filter === "all" || filter === cat))
         tags.push(
           <span key="tag-walk" className="thread-tag outside-tag" style={tagStyle}>
             <i>↻</i>A little more outside
@@ -226,8 +245,8 @@ function MapContent({ embedded, root }: { embedded: boolean; root: ShadowRoot })
     }
   }
 
-  const current = detail?.kind === "moment" ? all.find((a) => a.key === detail.key) : undefined;
-  const thread = current ? all.filter((a) => a.s.id === current.s.id) : [];
+  const current = detail?.kind === "moment" ? history.find((a) => a.key === detail.key) : undefined;
+  const thread = current ? history.filter((a) => a.s.id === current.s.id) : [];
 
   const filterButton = (id: Filter, label: ReactNode) => (
     <button
@@ -243,7 +262,7 @@ function MapContent({ embedded, root }: { embedded: boolean; root: ShadowRoot })
   );
   return (
     <>
-      <style>{mapBaseCss + (embedded ? "\n" + mapEmbeddedCss : "") + storyCardCss}</style>
+      <style>{mapBaseCss + (embedded ? "\n" + mapEmbeddedCss : "") + storyCardCss + recordedMapCss}</style>
       {!embedded && (
         <>
           <a
@@ -284,11 +303,11 @@ function MapContent({ embedded, root }: { embedded: boolean; root: ShadowRoot })
           <div>
             <span className="eyebrow">LITTLE THINGS. A LIFE THAT’S YOURS.</span>
             <h1>
-              My December<span className="title-dot">.</span>
+              {example ? "My December" : monthLabel}<span className="title-dot">.</span>
             </h1>
             <p>You tried. You came back. Look how much you’ve made room for.</p>
           </div>
-          <div className="month-summary" aria-label="Your sample month">
+          <div className="month-summary" aria-label={example ? "Your sample month" : monthLabel + " summary"}>
             <div>
               <strong id="moment-count">{all.length}</strong>
               <span>moments</span>
@@ -303,8 +322,21 @@ function MapContent({ embedded, root }: { embedded: boolean; root: ShadowRoot })
             </div>
           </div>
         </section>
-        <section className="map-card" aria-label="Your December participation map">
+        <section className="map-card" aria-label={monthLabel + " participation map"} aria-busy={!hydrated}>
           <div className="toolbar">
+            {example ? (
+              <span className="map-month-label">Example map · December</span>
+            ) : months.length > 1 ? (
+              <label className="map-month-picker">
+                <span className="map-month-label">Month</span>
+                <select value={activeMonth} onChange={(event) => {
+                  touch();
+                  setMonthChoice(Number(event.target.value));
+                }}>
+                  {months.map((month) => <option key={month} value={month}>{monthTitle.format(monthStart(month))}</option>)}
+                </select>
+              </label>
+            ) : null}
             <div className="filters" role="group" aria-label="Filter moments">
               {filterButton("all", <>Everything <span id="all-count">{all.length}</span></>)}
               {filterButton("kitchen", <><i className="color-dot kitchen" />Kitchen</>)}
@@ -318,19 +350,25 @@ function MapContent({ embedded, root }: { embedded: boolean; root: ShadowRoot })
               id="map-window"
               ref={windowRef}
               tabIndex={0}
-              aria-label="December map. Each photo is one attempt. Scroll sideways on smaller screens."
+              aria-label={monthLabel + " map. Each photo is one attempt. Scroll sideways on smaller screens."}
             >
-              <div className="map-scene" id="map-scene">
-                <div className="week-grid" aria-hidden="true">
-                  <div>DEC 1—7<span>A little beginning</span></div>
-                  <div>DEC 8—14<span>Making it my own</span></div>
-                  <div>DEC 15—21<span>Finding a rhythm</span></div>
-                  <div>DEC 22—28<span>Look how far I’ve come</span></div>
+              <div
+                className="map-scene" id="map-scene" data-recorded={!example || undefined}
+                style={example ? undefined : { "--recorded-map-height": sceneHeight + "px" } as CSSProperties}
+              >
+                <div className="week-grid" aria-hidden="true" style={example ? undefined : {
+                  gridTemplateColumns: weeks.map(({ first, last }) => `minmax(0, ${last - first + 1}fr)`).join(" "),
+                }}>
+                  {weeks.map(({ first, last }) => (
+                    <div key={first}>{monthShort.format(displayedMonth)} {first}–{last}</div>
+                  ))}
                 </div>
-                <div className="lane lane-kitchen"><span>IN THE KITCHEN</span></div>
-                <div className="lane lane-outside"><span>A LITTLE OUTSIDE</span></div>
-                <div className="lane lane-self"><span>TIME FOR ME</span></div>
-                <svg id="connections" viewBox="0 0 1120 600" preserveAspectRatio="none" aria-hidden="true">
+                {layout.lanes.map(({ category, top, height }) => (
+                  <div key={category} className={`lane lane-${category}`} style={example ? undefined : { top, height }}>
+                    <span>{mapCategoryMeta[category].name}</span>
+                  </div>
+                ))}
+                <svg id="connections" viewBox={`0 0 ${MAP_WIDTH} ${sceneHeight}`} preserveAspectRatio="none" aria-hidden="true">
                   {paths}
                 </svg>
                 <div id="map-nodes">
@@ -341,9 +379,9 @@ function MapContent({ embedded, root }: { embedded: boolean; root: ShadowRoot })
                       key={m.key}
                       className={`moment-node ${match(m) ? "" : "dim"} ${m.key === selected ? "is-active" : ""} ${lastKeys.has(m.key) ? "" : "is-new"}`}
                       data-moment={m.key}
-                      style={{ left: pct(m.x, 1120), top: pct(m.y, 600), ...nodeColor(mapCategoryMeta[m.s.category].color) }}
-                      title={`${m.caption} · Dec ${m.e.day}`}
-                      aria-label={`December ${m.e.day}: ${m.s.title}, attempt ${m.index + 1}${m.reply ? ", Soo left a note" : ""}`}
+                      style={{ left: pct(m.x, 1120), top: pct(m.y, sceneHeight), ...nodeColor(mapCategoryMeta[m.s.category].color) }}
+                      title={`${m.caption} · ${shortDate.format(m.date)}`}
+                      aria-label={`${shortDate.format(m.date)}: ${m.s.title}, attempt ${m.index + 1}${m.reply ? ", Soo left a note" : ""}`}
                       aria-pressed={selected === m.key}
                       onClick={() => openMoment(m.key)}
                     >
@@ -356,15 +394,16 @@ function MapContent({ embedded, root }: { embedded: boolean; root: ShadowRoot })
                       <span className="node-caption">
                         <strong>{m.caption}</strong>
                         <small>
-                          DEC {m.e.day}
+                          {shortDate.format(m.date)}
                           {m.index === 0 ? " · FIRST TRY" : " · TRY " + (m.index + 1)}
                         </small>
                       </span>
+                      {!example && <time className="recorded-date" dateTime={m.date.toISOString()}>{shortDate.format(m.date)}</time>}
                     </button>
                   ))}
                 </div>
                 <div id="map-empty" hidden={shown.length > 0}>
-                  No moments in this part of your story yet.
+                  {hydrated ? "No moments in this part of your story yet." : "Loading your moments…"}
                 </div>
               </div>
             </div>
@@ -403,13 +442,15 @@ function MapContent({ embedded, root }: { embedded: boolean; root: ShadowRoot })
               <strong>That’s a story worth keeping.</strong>
             </p>
           </div>
-          <button id="next-try" onClick={() => openRetry(all.find((m) => m.key === selected)?.s.id ?? "rice")}>
+          <button id="next-try" onClick={() => openRetry(all.find((m) => m.key === selected))}>
             Make another memory <span>+</span>
           </button>
         </section>
         <footer>
-          <span className="sample-mark">DESIGN PREVIEW</span>
-          <span>Olivia’s fictional December. Reference photos and illustrative notes from Soo.</span>
+          {example && <>
+            <span className="sample-mark">DESIGN PREVIEW</span>
+            <span>Olivia’s fictional December. Reference photos and illustrative notes from Soo.</span>
+          </>}
           <Link href="/me">Back to the app</Link>
         </footer>
       </main>
@@ -434,7 +475,7 @@ function MapContent({ embedded, root }: { embedded: boolean; root: ShadowRoot })
               )}
               <div className="sc-text">
                 <span className="sc-date">
-                  DEC {current.e.day} · {current.index ? "TRY " + (current.index + 1) : "FIRST TRY"}
+                  {shortDate.format(current.date)} · {current.index ? "TRY " + (current.index + 1) : "FIRST TRY"}
                 </span>
                 <h2 id="story-title">{current.e.title}</h2>
                 <p>{current.e.note}</p>
@@ -442,7 +483,7 @@ function MapContent({ embedded, root }: { embedded: boolean; root: ShadowRoot })
                   <div className="sc-reply">
                     <img src="/assets/soo-story.jpg" alt="Soo" />
                     <div>
-                      <strong>Soo · Dec {Math.floor(current.reply.day)}</strong>
+                      <strong>Soo{current.reply.day ? " · " + shortDate.format(new Date(2026, 11, current.reply.day)) : ""}</strong>
                       <span>“{current.reply.note}”</span>
                     </div>
                   </div>
@@ -463,12 +504,12 @@ function MapContent({ embedded, root }: { embedded: boolean; root: ShadowRoot })
                     onClick={() => openMoment(a.key)}
                   >
                     {a.e.image ? <img src={a.e.image} alt="" /> : <span className="sc-step-paper">✎</span>}
-                    <small>Dec {a.e.day}</small>
+                    <small>{shortDate.format(a.date)}</small>
                   </button>
                 </div>
               ))}
               <span className="sc-link" />
-              <button className="sc-step sc-next" onClick={() => openRetry(current.s.id)} aria-label="Give this another try">
+              <button className="sc-step sc-next" onClick={() => openRetry(current)} aria-label="Give this another try">
                 <span>+</span>
                 <small>Next try</small>
               </button>

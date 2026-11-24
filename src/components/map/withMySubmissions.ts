@@ -1,33 +1,85 @@
-import { mapStories, type MapEvent, type MapStory } from "@/lib/mock/map";
 import { challenges } from "@/lib/mock/challenges";
+import { mapCategoryMeta, type MapCategory, type MapEvent, type MapStory } from "@/lib/mock/map";
+import { submittedAt } from "@/lib/records";
 import type { PreviewState } from "@/lib/types";
 
-// 내가 올린 기록을 지도에 얹는다.
-// 지도는 아직 가상의 12월(Olivia의 예시)이라, 내 기록은 같은 도전의 줄 끝(12/25~27)에 붙인다.
-// DB를 붙이면 실제 날짜로 바꾼다.
-const STORY_FOR_CHALLENGE: Record<string, string> = { comfort: "rice", walk: "walk", note: "note" };
-const MY_DAYS = [25, 26, 27];
+export interface Moment {
+  key: string;
+  s: Pick<MapStory, "id" | "category" | "title">;
+  e: MapEvent;
+  date: Date;
+  index: number;
+  x: number;
+  y: number;
+  caption: string;
+  reply?: { note: string; day?: number };
+  submissionId?: string;
+}
 
-export function withMySubmissions(state: PreviewState): MapStory[] {
-  const stories = mapStories.map((s) => ({ ...s, events: [...s.events] }));
-  // 오래된 것부터 (submissions는 최신이 앞)
-  const mine = [...state.submissions].reverse().slice(-MY_DAYS.length);
-  mine.forEach((sub, i) => {
-    const story = stories.find((s) => s.id === STORY_FOR_CHALLENGE[sub.challenge]) ?? stories[1];
-    const day = MY_DAYS[i];
-    const c = challenges[sub.challenge];
-    const attempt: MapEvent = {
-      day,
-      key: "local-" + sub.id,
-      caption: "My photo",
-      title: sub.note || sub.title || c?.short || "My little moment",
-      note: sub.note || "Shared from this device.",
-      image: sub.image || c?.cover || null,
-    };
-    story.events.push(attempt);
-    const reply = state.creatorReplies?.["local:" + sub.id];
-    if (reply) story.events.push({ day: day + 0.5, type: "reply", note: reply });
+export const MAP_WIDTH = 1120;
+export const MAP_FIRST_DAY = MAP_WIDTH * 0.18;
+export const MAP_LAST_DAY = MAP_WIDTH * 0.95;
+
+export function monthNumber(date: Date) {
+  return date.getFullYear() * 12 + date.getMonth();
+}
+
+export function monthStart(month: number) {
+  return new Date(Math.floor(month / 12), month % 12, 1);
+}
+
+export function recordedMoments(state: PreviewState): Moment[] {
+  const counts = new Map<string, number>();
+
+  return state.submissions
+    .map((sub) => ({ sub, timestamp: submittedAt(sub) }))
+    .filter(({ timestamp }) => timestamp > 0 && Number.isFinite(new Date(timestamp).getTime()))
+    .sort((a, b) => a.timestamp - b.timestamp || a.sub.id.localeCompare(b.sub.id))
+    .map(({ sub, timestamp }) => {
+      const date = new Date(timestamp);
+      const challenge = challenges[sub.challenge];
+      const title = sub.title || challenge?.short || "My little moment";
+      const index = counts.get(sub.challenge) ?? 0;
+      const reply = state.creatorReplies["local:" + sub.id];
+
+      counts.set(sub.challenge, index + 1);
+
+      return {
+        key: "local-" + sub.id,
+        submissionId: sub.id,
+        s: { id: sub.challenge, category: challenge?.category ?? "self", title: challenge?.short ?? title },
+        e: { day: date.getDate(), title, note: sub.note, image: sub.image || challenge?.cover },
+        date,
+        index,
+        x: 0,
+        y: 0,
+        caption: title,
+        reply: reply ? { note: reply } : undefined,
+      };
+    });
+}
+
+export function positionRecordedMonth(moments: Moment[], days: number) {
+  const positioned: Moment[] = [];
+  let height = 62;
+  const lanes = (Object.keys(mapCategoryMeta) as MapCategory[]).map((category) => {
+    const rowEnds: number[] = [];
+    const top = height;
+
+    for (const moment of moments.filter((m) => m.s.category === category)) {
+      const x = MAP_FIRST_DAY + (MAP_LAST_DAY - MAP_FIRST_DAY) * (moment.date.getDate() - 0.5) / days;
+      // Neighboring dates can share a track only when their photo frames have room.
+      const available = rowEnds.findIndex((end) => x - end >= 138);
+      const row = available < 0 ? rowEnds.length : available;
+
+      rowEnds[row] = x;
+      positioned.push({ ...moment, x, y: top + 55 + row * 116 });
+    }
+
+    const laneHeight = Math.max(112, rowEnds.length * 116 + 12);
+    height += laneHeight;
+    return { category, top, height: laneHeight };
   });
-  stories.forEach((s) => s.events.sort((a, b) => a.day - b.day));
-  return stories;
+
+  return { moments: positioned, lanes, height };
 }

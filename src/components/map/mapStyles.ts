@@ -6,3 +6,59 @@ export const mapBaseCss = ":host{font-family:'DM Sans',sans-serif;color:#292534;
 
 /** 앱 안(My story 「My map」 탭)에 넣을 때만 덧붙이는 규칙 — 시안 map-component.js 끝부분 */
 export const mapEmbeddedCss = ":host{display:block;background:transparent}\nmain{padding:0;max-width:none}\n.reflection,footer{display:none}\n.page-heading{padding:8px 2px 0}\n.map-card{box-shadow:none}\n@media(min-width:1600px){.moment-node{width:108px;height:84px}}\n";
+
+
+export const recordedMapCss = `
+.map-month-label {
+  color: #6d557f;
+  font-size: 12px;
+  font-weight: 700;
+}
+.map-month-picker {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.map-month-picker select {
+  min-height: 36px;
+  padding: 0 8px;
+  border: 1px solid #ddd1e9;
+  border-radius: 8px;
+  background: #fff;
+  color: #533966;
+  font: inherit;
+}
+.map-scene[data-recorded] {
+  height: var(--recorded-map-height);
+  min-height: 0;
+}
+.map-scene[data-recorded] .week-grid {
+  right: 5%;
+}
+.map-scene[data-recorded] .week-grid > div {
+  padding-inline: 6px;
+  white-space: nowrap;
+}
+.map-scene[data-recorded] .lane {
+  bottom: auto;
+}
+.map-scene :is(.week-grid > div, .lane > span) {
+  text-transform: uppercase;
+}
+.recorded-date {
+  position: absolute;
+  top: calc(100% + 7px);
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 2px 6px;
+  border-radius: 99px;
+  background: #fff;
+  color: #685477;
+  font-size: 10px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+@media (max-width: 700px) {
+  .map-month-label { display: inline-block; margin-block: 4px; }
+}
+`;
