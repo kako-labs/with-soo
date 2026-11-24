@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { Icon } from "@/components/ui/Icon";
 import { useOverlay } from "@/components/ui/Overlay";
 import { usePreview } from "@/lib/preview-state";
+import { momentHref } from "@/lib/records";
 
 export function NotificationsBody() {
   const { state } = usePreview();
@@ -23,7 +24,7 @@ export function NotificationsBody() {
           className="notice-item"
           onClick={() => {
             closeModal();
-            router.push("/me");
+            router.push(momentHref(s.id));
           }}
         >
           <span>

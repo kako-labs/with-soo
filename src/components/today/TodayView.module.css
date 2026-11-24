@@ -1,0 +1,78 @@
+.intro {
+  margin: 0 0 24px;
+  padding: clamp(22px, 3.8vw, 42px);
+  border: 1px solid #e8deed;
+  border-radius: 28px;
+  background:
+    radial-gradient(ellipse at 100% 0%, #f6e3d7 0%, transparent 58%),
+    radial-gradient(ellipse at 0% 105%, #e9e2f6 0%, transparent 65%),
+    #fdfaf7;
+}
+
+.eyebrow {
+  display: block;
+  margin-bottom: 8px;
+  color: #725790;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: .12em;
+  text-transform: uppercase;
+}
+
+.intro h1 {
+  margin: 0;
+  color: #31243d;
+  font-family: 'DM Serif Display', Georgia, serif;
+  font-size: clamp(35px, 5vw, 64px);
+  font-weight: 400;
+  line-height: .99;
+  letter-spacing: -.035em;
+  text-wrap: balance;
+}
+
+.intro p {
+  max-width: 26rem;
+  margin: 12px 0 0;
+  color: #645470;
+  font-size: 15px;
+  line-height: 1.52;
+}
+
+.actions {
+  display: flex;
+  gap: 10px;
+  margin-top: 21px;
+}
+
+.actions button {
+  justify-content: center;
+  min-height: 46px;
+}
+
+@media (max-width: 760px) {
+  .intro {
+    margin-bottom: 16px;
+    padding: 22px 16px 17px;
+    border-radius: 22px;
+  }
+
+  .actions {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+    margin-top: 16px;
+  }
+
+  .actions button {
+    gap: 6px;
+    padding-inline: 6px;
+    font-size: 12px;
+    line-height: 1.15;
+  }
+
+  .actions button svg {
+    flex: none;
+    width: 15px;
+    height: 15px;
+  }
+}

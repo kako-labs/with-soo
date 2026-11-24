@@ -1,5 +1,8 @@
 import type { Submission } from "@/lib/types";
 
+export function momentHref(id: string): string {
+  return `/me?moment=${encodeURIComponent(id)}`;
+}
 
 /** 올린 시각(ms) */
 export function submittedAt(s: Submission): number {

@@ -6,6 +6,7 @@
 //   기본       — /me/map 단독 화면 (시안 map.html: 자체 상단바 포함, 앱 화면을 덮는다)
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { createPortal } from "react-dom";
 import {
   useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type DetailedHTMLProps, type HTMLAttributes, type ReactNode,
@@ -75,7 +76,13 @@ const PAPER_NODE = (
   </span>
 );
 
-function MapContent({ embedded, root }: { embedded: boolean; root: ShadowRoot }) {
+function MapContent({ embedded, root, requestedMomentId }: {
+  embedded: boolean;
+  root: ShadowRoot;
+  requestedMomentId: string | null;
+}) {
+  const router = useRouter();
+  const openedRequest = useRef<string | null>(null);
   const [monthChoice, setMonthChoice] = useState<number | null>(null);
   const [filter, setFilter] = useState<Filter>("all");
   const [selected, setSelected] = useState<string | null>(null);
@@ -102,8 +109,8 @@ function MapContent({ embedded, root }: { embedded: boolean; root: ShadowRoot })
     first: i * 7 + 1,
     last: Math.min(days, (i + 1) * 7),
   }));
-  const thisMonth = recorded.filter((m) => monthNumber(m.date) === activeMonth);
-  const all = example ? exampleMoments() : thisMonth;
+  const thisMonth = useMemo(() => recorded.filter((m) => monthNumber(m.date) === activeMonth), [recorded, activeMonth]);
+  const all = useMemo(() => example ? exampleMoments() : thisMonth, [example, thisMonth]);
   const history = example ? all : recorded;
   const layout = positionRecordedMonth(all, days);
   const rows = layout.lanes.flatMap((lane) => lane.rows);
@@ -149,6 +156,9 @@ function MapContent({ embedded, root }: { embedded: boolean; root: ShadowRoot })
       const key = selectedRef.current;
       const b = key ? root.querySelector<HTMLElement>(`.moment-node[data-attempts~="${CSS.escape(key)}"]`) : null;
       b?.focus({ preventScroll: true });
+      if (requestedMomentId && openedRequest.current === requestedMomentId) {
+        router.replace("/me", { scroll: false });
+      }
     };
     const onClick = (e: MouseEvent) => {
       if (e.target !== d) return;
@@ -161,11 +171,11 @@ function MapContent({ embedded, root }: { embedded: boolean; root: ShadowRoot })
       d.removeEventListener("close", onClose);
       d.removeEventListener("click", onClick);
     };
-  }, [root]);
+  }, [root, requestedMomentId, router]);
 
-  const touch = () => setLastKeys(new Set(all.map((m) => m.key)));
+  const touch = useCallback(() => setLastKeys(new Set(all.map((m) => m.key))), [all]);
 
-  const openMoment = (key: string) => {
+  const openMoment = useCallback((key: string) => {
     const m = history.find((a) => a.key === key);
     if (!m) return;
     touch();
@@ -174,7 +184,22 @@ function MapContent({ embedded, root }: { embedded: boolean; root: ShadowRoot })
     if (!example && monthNumber(m.date) !== activeMonth) setMonthChoice(monthNumber(m.date));
     setDetail({ kind: "moment", key });
     setDetailSeq((n) => n + 1);
-  };
+  }, [history, touch, match, example, activeMonth]);
+
+  useEffect(() => {
+    if (!requestedMomentId) {
+      openedRequest.current = null;
+      return;
+    }
+    if (!hydrated || openedRequest.current === requestedMomentId) return;
+    const moment = recorded.find((item) => item.submissionId === requestedMomentId);
+    if (!moment) return;
+    const frame = requestAnimationFrame(() => {
+      openedRequest.current = requestedMomentId;
+      openMoment(moment.key);
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [hydrated, recorded, requestedMomentId, openMoment]);
   // 「다시 해보기」 — 같은 도전의 사진 올리기 창을 바로 연다 (11/23: 미리보기 안내 대신 실제 올리기)
   const openRetry = (moment?: Moment) => {
     dialogRef.current?.close();
@@ -513,7 +538,10 @@ function MapContent({ embedded, root }: { embedded: boolean; root: ShadowRoot })
 /**
  * 참여 사진 지도. embedded면 My story 안, 아니면 /me/map 단독 화면.
  */
-export function ParticipationMap({ embedded = false }: { embedded?: boolean }) {
+export function ParticipationMap({ embedded = false, requestedMomentId = null }: {
+  embedded?: boolean;
+  requestedMomentId?: string | null;
+}) {
   const [root, setRoot] = useState<ShadowRoot | null>(null);
   const attach = useCallback((el: HTMLElement | null) => {
     if (!el) return;
@@ -536,7 +564,7 @@ export function ParticipationMap({ embedded = false }: { embedded?: boolean }) {
       aria-label={embedded ? "Your participation photo map" : undefined}
       style={embedded ? undefined : STANDALONE_HOST}
     >
-      {root && createPortal(<MapContent embedded={embedded} root={root} />, root)}
+      {root && createPortal(<MapContent embedded={embedded} root={root} requestedMomentId={requestedMomentId} />, root)}
     </soo-participation-map>
   );
   if (embedded) return host;

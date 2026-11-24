@@ -5,16 +5,18 @@
 
 import { useEffect, useRef, type ChangeEvent } from "react";
 import { useRouter } from "next/navigation";
-import { Flower, Icon } from "@/components/ui/Icon";
+import { Icon } from "@/components/ui/Icon";
 import { useOverlay } from "@/components/ui/Overlay";
 import { useOpenMembership } from "@/components/circle/useOpenMembership";
 import { usePreview } from "@/lib/preview-state";
 import { challenges } from "@/lib/mock/challenges";
+import { momentHref } from "@/lib/records";
 import {
   composeAdvance, emptyDraft, getCompose, revokeMedia, setCompose, setDraft, snapReview,
   STATUS_KEEP, useCompose, type ComposeStep, type SelectedMedia,
 } from "./store";
 import { prepareImage, uploadImage } from "./prepareImage";
+import styles from "./ComposeSuccess.module.css";
 
 /** 시안 composeCameraIcon (스프라이트가 아닌 인라인 SVG) */
 export function CameraIcon() {
@@ -355,8 +357,6 @@ export function ComposeFooter() {
     if (!media) return;
     // 샘플 사진은 그대로, 내 사진은 줄여서 서버에 올린다
     const image = media.sample || !media.file ? media.url : await uploadImage(await prepareImage(media.file));
-    // 이 도전의 첫 기록이면 새 스탬프 (재도전 연결은 서버가 한다)
-    const newStamp = !state.submissions.some((x) => x.challenge === challengeId);
     const submission = await addSubmission({
       challenge: challengeId,
       note: draft.note.trim(),
@@ -371,30 +371,39 @@ export function ComposeFooter() {
       setCompose({ error: "Your moment could not be saved. Your photo and words are still here." });
       return;
     }
-    const priv = draft.privacy === "private";
+    const priv = submission.privacy === "private";
+    const challenge = challenges[submission.challenge] ?? challenges.comfort;
     openModal({
       title: "A little moment, kept.",
       body: (
-        <div className="success-state">
-          <div className="success-flower"><Flower /></div>
-          <h3>You made a little room<br />for yourself.</h3>
-          <p>
-            Your moment is saved to your story. {submission.request ? "It’s on its way to Soo." : ""}
-          </p>
-          <div className="meta-chips" style={{ justifyContent: "center" }}>
+        <div className={styles.success}>
+          <div className={styles.memory}>
+            {/* eslint-disable-next-line @next/next/no-img-element -- saved user-uploaded photo */}
+            <img className={styles.photo} src={submission.image} alt="Your saved photo" />
+            <div>
+              <span className={styles.saved}><Icon name="check" /> Saved to your story</span>
+              <h3>{challenge.short}</h3>
+              {submission.note && <p className={styles.note}>{submission.note}</p>}
+            </div>
+          </div>
+          <div className={styles.stamp}>
+            <span className={styles.seal}><Icon name="check" /></span>
+            <div>
+              <strong>{submission.parentId ? "Another try added" : "New stamp collected"}</strong>
+              <small>{challenge.short}</small>
+            </div>
+          </div>
+          {submission.request && <p className={styles.sent}>Your moment is on its way to Soo.</p>}
+          <div className="meta-chips">
             <span className="meta-chip">
               <Icon name={priv ? "lock" : "people"} />
               {priv ? (submission.request ? "Just me and Soo" : "Just me") : "Shared with the table"}
             </span>
-            <span className="meta-chip">
-              <Icon name="check" />
-              {newStamp ? `New stamp · ${challenges[challengeId]?.short ?? "A little moment"}` : "Another try on this stamp"}
-            </span>
-            {draft.youtube ? <span className="meta-chip">Video-review permission selected</span> : null}
+            {submission.youtube ? <span className="meta-chip">Video-review permission selected</span> : null}
           </div>
         </div>
       ),
-      footer: <SuccessFooter />,
+      footer: <SuccessFooter momentId={submission.id} />,
     });
     revokeMedia(media);
     setCompose({ draft: emptyDraft(), media: null, ready: false, mediaError: false, returning: false });
@@ -456,7 +465,7 @@ export function ComposeFooter() {
   );
 }
 
-function SuccessFooter() {
+function SuccessFooter({ momentId }: { momentId: string }) {
   const { closeModal } = useOverlay();
   const router = useRouter();
   return (
@@ -466,12 +475,11 @@ function SuccessFooter() {
         className="btn btn-primary"
         onClick={() => {
           closeModal();
-          router.push("/me");
-          window.scrollTo({ top: 0, behavior: "smooth" });
+          router.push(momentHref(momentId));
         }}
       >
         <Icon name="book" />
-        See my story
+        View my moment
       </button>
     </>
   );
