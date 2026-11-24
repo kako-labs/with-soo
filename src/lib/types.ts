@@ -53,6 +53,10 @@ export interface CommunityPost {
   likes: number;
   place: string;
   note: string;
+  /** 각자 바꾼 점 한마디 (예: "Noodles instead") — Today 콜라주에 표시 */
+  twist?: string;
+  /** SOO가 골라 반응한 결과면 그 한마디 */
+  sooPick?: string;
 }
 
 /** 공개 범위 — private: 나와 SOO만, community: 앱에 공개 */

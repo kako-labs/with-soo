@@ -6,7 +6,7 @@ import { createPortal } from "react-dom";
 import { useRouter } from "next/navigation";
 import { Icon } from "@/components/ui/Icon";
 import { usePreview } from "@/lib/preview-state";
-import { posts } from "@/lib/mock/community";
+import { posts, sampleJoinedToday } from "@/lib/mock/community";
 import { NextCards } from "@/components/challenge/NextCards";
 import { useOpenChallenge } from "@/components/challenge/useOpenChallenge";
 import { useOpenWatch } from "@/components/challenge/useOpenWatch";
@@ -33,6 +33,10 @@ export function TodayView() {
   const openPost = useOpenPost();
   const openCompose = useOpenCompose();
   const own = state.submissions.find((s) => s.privacy === "community");
+  const comfortPosts = posts.filter((p) => p.challenge === "comfort");
+  const pick = comfortPosts.find((p) => p.sooPick);
+  const others = comfortPosts.filter((p) => p !== pick && p.twist).slice(0, 4);
+  const joined = sampleJoinedToday.comfort + (own ? 1 : 0);
 
   const go = (href: string) => {
     router.push(href);
@@ -70,18 +74,33 @@ export function TodayView() {
           </div>
         </div>
         <div className="our-scene">
-          <div className="our-scene-title">
-            <span>AND FOUND A PLACE AT OURS.</span>
-            <span className="sample-label">SAMPLE MOMENTS</span>
+          {/* 다른 사람들이 한 것 — 몇 명이 / 어떻게 다르게 / SOO가 본 것 (11/24) */}
+          <div className="table-head">
+            <div className="table-faces" aria-hidden="true">
+              {comfortPosts.slice(0, 5).map((p) => (
+                <span key={p.id} className={`avatar ${p.color}`}>{p.initial}</span>
+              ))}
+            </div>
+            <div>
+              <strong>{joined} tables joined today</strong>
+              <small>Same bowl, everyone’s own way · sample</small>
+            </div>
           </div>
-          <div className="our-photo-grid">
-            {posts.slice(0, 4).map((p) => (
-              <button key={p.id} onClick={() => openPost(p.id)} aria-label={`Open ${p.name}’s sample version`}>
-                <img src={p.image} alt={p.title} />
-                <span>
-                  {p.name}
-                  <small>{p.label}</small>
+          <div className="table-mosaic">
+            {pick ? (
+              <button className="mosaic-pick" onClick={() => openPost(pick.id)} aria-label={`Open ${pick.name}’s moment, Soo’s pick`}>
+                <img src={pick.image} alt={pick.title} />
+                <span className="pick-badge">♡ Soo’s pick</span>
+                <span className="pick-note">
+                  <span className="soo-avatar" />
+                  <span>“{pick.sooPick}”</span>
                 </span>
+              </button>
+            ) : null}
+            {others.map((p) => (
+              <button key={p.id} className="mosaic-tile" onClick={() => openPost(p.id)} aria-label={`Open ${p.name}’s moment`}>
+                <img src={p.image} alt={p.title} />
+                <span className="twist">{p.twist}</span>
               </button>
             ))}
           </div>
