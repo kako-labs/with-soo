@@ -14,6 +14,7 @@ import {
   mapCaptions, mapCategoryMeta, mapRows, type MapCategory, type MapEvent, type MapStory,
 } from "@/lib/mock/map";
 import { mapBaseCss, mapEmbeddedCss } from "./mapStyles";
+import { storyCardCss } from "./storyCardCss";
 import { usePreview } from "@/lib/preview-state";
 import { withMySubmissions } from "./withMySubmissions";
 import { useOpenCompose } from "@/components/compose/useOpenCompose";
@@ -242,7 +243,7 @@ function MapContent({ embedded, root }: { embedded: boolean; root: ShadowRoot })
   );
   return (
     <>
-      <style>{mapBaseCss + (embedded ? "\n" + mapEmbeddedCss : "")}</style>
+      <style>{mapBaseCss + (embedded ? "\n" + mapEmbeddedCss : "") + storyCardCss}</style>
       {!embedded && (
         <>
           <a
@@ -412,70 +413,68 @@ function MapContent({ embedded, root }: { embedded: boolean; root: ShadowRoot })
           <Link href="/me">Back to the app</Link>
         </footer>
       </main>
-      <dialog id="story-dialog" ref={dialogRef} aria-labelledby="story-title">
-        <div id="story-detail">
-          {current && (
-            <>
-              <div className="detail-head">
-                <span>{mapCategoryMeta[current.s.category].name.toUpperCase()} · YOUR MOMENT</span>
-                <button className="close" aria-label="Close moment" onClick={closeDetail}>
-                  ×
-                </button>
-              </div>
-              <div className="detail-body">
-                <span className="detail-date">
-                  DECEMBER {current.e.day} · {current.index ? "ATTEMPT " + (current.index + 1) : "YOUR FIRST TRY"}
+      {/* 사진을 누르면 가운데 카드로 (11/24: 오른쪽 서랍 대신). 아래 줄에 그 도전의 이야기가 이어진다 */}
+      <dialog id="story-dialog" className="story-card" ref={dialogRef} aria-labelledby="story-title">
+        {current && (
+          <div className="sc">
+            <div className="sc-head">
+              <span>
+                <i className={`color-dot ${current.s.category}`} />
+                {mapCategoryMeta[current.s.category].name} · {current.s.title}
+              </span>
+              <button className="close" aria-label="Close moment" onClick={closeDetail}>
+                ×
+              </button>
+            </div>
+            <div className="sc-main">
+              {current.e.image ? (
+                <img className="sc-photo" src={current.e.image} alt="Photo of this attempt" />
+              ) : (
+                <div className="sc-photo sc-paper">“{current.e.title}”</div>
+              )}
+              <div className="sc-text">
+                <span className="sc-date">
+                  DEC {current.e.day} · {current.index ? "TRY " + (current.index + 1) : "FIRST TRY"}
                 </span>
                 <h2 id="story-title">{current.e.title}</h2>
-                {current.e.image ? (
-                  <img className="detail-photo" src={current.e.image} alt="Reference photograph for this fictional attempt" />
-                ) : (
-                  <div className="detail-paper">“{current.e.title}”</div>
-                )}
-                <p className="detail-note">{current.e.note}</p>
+                <p>{current.e.note}</p>
                 {current.reply ? (
-                  <section className="soo-reply">
+                  <div className="sc-reply">
+                    <img src="/assets/soo-story.jpg" alt="Soo" />
                     <div>
-                      <img src="/assets/soo-story.jpg" alt="Soo’s original YouTube portrait" />
-                      <strong>A little note from Soo</strong>
+                      <strong>Soo · Dec {Math.floor(current.reply.day)}</strong>
+                      <span>“{current.reply.note}”</span>
                     </div>
-                    <blockquote>“{current.reply.note}”</blockquote>
-                    <small>DEC {current.reply.day} · ILLUSTRATIVE REPLY, NOT A REAL MESSAGE</small>
-                  </section>
+                  </div>
                 ) : null}
-                <h3 className="thread-heading">THE {current.s.title.toUpperCase()} STORY</h3>
-                {thread.map((a) => (
+              </div>
+            </div>
+            <div className="sc-journey" aria-label={`The ${current.s.title} story`}>
+              {thread.map((a, i) => (
+                <div className="sc-step-wrap" key={a.key}>
+                  {i > 0 ? (
+                    <span className={`sc-link ${thread[i - 1].reply ? "with-soo" : ""}`}>
+                      {thread[i - 1].reply ? <img src="/assets/soo-story.jpg" alt="Soo replied" /> : null}
+                    </span>
+                  ) : null}
                   <button
-                    key={a.key}
-                    className={`thread-step ${a.key === current.key ? "is-selected" : ""}`}
-                    data-moment={a.key}
+                    className={`sc-step ${a.key === current.key ? "is-selected" : ""}`}
                     aria-pressed={a.key === current.key}
                     onClick={() => openMoment(a.key)}
                   >
-                    <span className="thread-thumb">
-                      {a.e.image ? <img src={a.e.image} alt="" /> : "✎"}
-                      <i>{a.index + 1}</i>
-                    </span>
-                    <span>
-                      <strong>{a.caption}</strong>
-                      <small>
-                        Dec {a.e.day}
-                        {a.reply ? " · Soo replied" : ""}
-                      </small>
-                    </span>
+                    {a.e.image ? <img src={a.e.image} alt="" /> : <span className="sc-step-paper">✎</span>}
+                    <small>Dec {a.e.day}</small>
                   </button>
-                ))}
-                <button className="detail-action" data-retry={current.s.id} onClick={() => openRetry(current.s.id)}>
-                  ↻ Give this another try
-                </button>
-                <p className="detail-disclosure">
-                  A fictional participant story. Reference photos may be reused. Nothing has been uploaded or sent to
-                  Soo.
-                </p>
-              </div>
-            </>
-          )}
-        </div>
+                </div>
+              ))}
+              <span className="sc-link" />
+              <button className="sc-step sc-next" onClick={() => openRetry(current.s.id)} aria-label="Give this another try">
+                <span>+</span>
+                <small>Next try</small>
+              </button>
+            </div>
+          </div>
+        )}
       </dialog>
     </>
   );
