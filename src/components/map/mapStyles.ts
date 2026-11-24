@@ -29,14 +29,14 @@ export const recordedMapCss = `
   font: inherit;
 }
 .map-scene[data-recorded] {
+  --recorded-map-min-width: 1000px;
+  width: calc(100% + var(--recorded-map-expansion));
+  min-width: calc(var(--recorded-map-min-width) + var(--recorded-map-expansion));
   height: var(--recorded-map-height);
   min-height: 0;
 }
 .map-scene[data-recorded] .moment-node {
   width: min(108px, 9.1%);
-}
-.map-scene[data-recorded] .week-grid {
-  right: 5%;
 }
 .map-scene[data-recorded] .week-grid > div {
   padding-inline: 6px;
@@ -45,7 +45,7 @@ export const recordedMapCss = `
 .map-scene[data-recorded] .lane {
   bottom: auto;
 }
-.map-scene :is(.week-grid > div, .lane > span) {
+.map-scene .week-grid > div {
   text-transform: uppercase;
 }
 .recorded-date {
@@ -63,5 +63,69 @@ export const recordedMapCss = `
 }
 @media (max-width: 700px) {
   .map-month-label { display: inline-block; margin-block: 4px; }
+}
+.map-row-labels {
+  position: absolute;
+  z-index: 6;
+  inset: 0;
+  pointer-events: none;
+}
+.map-row-label-column {
+  position: sticky;
+  left: 0;
+  width: min(146px, 15%);
+  height: 100%;
+  background: #fff;
+  border-right: 1px solid #ebe4ef;
+}
+.map-row-label-group {
+  position: absolute;
+  width: 100%;
+  border-top: 1px solid #ece6ee;
+  background: #faf7fc;
+}
+.map-row-label-group[data-category="kitchen"] { background: #fcf8f0; }
+.map-row-label-group[data-category="outside"] { background: #f3f8f4; }
+.map-row-category, .map-row-title {
+  position: absolute;
+  inset-inline: 12px;
+}
+.map-row-category {
+  top: 16px;
+  color: #756481;
+  font-size: 9px;
+  font-weight: 750;
+  line-height: 1.15;
+  letter-spacing: .05em;
+  text-transform: uppercase;
+}
+.map-row-title {
+  transform: translateY(-50%);
+  color: #4d4159;
+  font-size: 12px;
+  font-weight: 650;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+.map-scene[data-recorded] .moment-node[data-day-count] {
+  box-shadow: 0 0 0 3px #fff, 4px -4px 0 3px #e7dbed, 0 7px 19px #4935571c;
+}
+.map-day-count {
+  position: absolute;
+  left: 4px;
+  bottom: 4px;
+  padding: 2px 5px;
+  border-radius: 99px;
+  background: #fff;
+  color: #534360;
+  font-size: 9px;
+  font-weight: 750;
+  line-height: 1.2;
+}
+@media (max-width: 700px) {
+  .map-scene[data-recorded] { --recorded-map-min-width: 880px; }
+  .map-row-label-column { width: 104px; }
+  .map-row-category, .map-row-title { inset-inline: 8px; }
+  .map-row-title { font-size: 11px; }
 }
 `;

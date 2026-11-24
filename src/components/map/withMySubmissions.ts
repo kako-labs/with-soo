@@ -9,8 +9,6 @@ export interface Moment {
   e: MapEvent;
   date: Date;
   index: number;
-  x: number;
-  y: number;
   caption: string;
   reply?: { note: string; day?: number };
   submissionId?: string;
@@ -51,100 +49,59 @@ export function recordedMoments(state: PreviewState): Moment[] {
         e: { day: date.getDate(), title, note: sub.note, image: sub.image || challenge?.cover },
         date,
         index,
-        x: 0,
-        y: 0,
         caption: title,
         reply: reply ? { note: reply } : undefined,
       };
     });
 }
 
-const CARD_SPACING = 111;
-const TRACK_HEIGHT = 116;
-
-type Span = { start: number; end: number };
-
-export function recordedDayX(day: number, days: number) {
-  return MAP_FIRST_DAY + (MAP_LAST_DAY - MAP_FIRST_DAY) * (day - 0.5) / days;
-}
-
-function planThread(thread: Moment[], days: number) {
-  const lastPhotoByTrack: number[] = [];
-  const points = thread.map((moment) => {
-    const x = recordedDayX(moment.date.getDate(), days);
-    const freeTrack = lastPhotoByTrack.findIndex((previous) => x - previous >= CARD_SPACING);
-    const track = freeTrack === -1 ? lastPhotoByTrack.length : freeTrack;
-    lastPhotoByTrack[track] = x;
-    return { moment, x, track };
-  });
-
-  const spans = lastPhotoByTrack.map((): Span[] => []);
-  for (const [index, point] of points.entries()) {
-    const previous = points[index - 1];
-    if (!previous) {
-      spans[point.track].push({ start: point.x, end: point.x });
-      continue;
-    }
-
-    // Reserve all rows the connector crosses, so later threads cannot put a photo in its way.
-    const start = Math.min(previous.track, point.track);
-    const end = Math.max(previous.track, point.track);
-    for (let track = start; track <= end; track++) {
-      spans[track].push({ start: previous.x, end: point.x });
-    }
-  }
-  return { points, spans };
-}
-
-function canShareTrack(first: Span, second: Span) {
-  return first.end + CARD_SPACING <= second.start || second.end + CARD_SPACING <= first.start;
-}
+const DATE_SPACING = 152;
+const ROW_HEIGHT = 108;
 
 export function positionRecordedMonth(moments: Moment[], days: number) {
-  const positioned = new Map<string, Moment>();
-  let height = 62;
+  const challenges = new Map<string, { story: Moment["s"]; photosByDay: Map<number, Moment[]> }>();
 
-  const lanes = (Object.keys(mapCategoryMeta) as MapCategory[]).map((category) => {
-    const threads = new Map<string, Moment[]>();
-    for (const moment of moments.filter((m) => m.s.category === category)) {
-      const thread = threads.get(moment.s.id) ?? [];
-      thread.push(moment);
-      threads.set(moment.s.id, thread);
+  for (const moment of moments) {
+    const row = challenges.get(moment.s.id) ?? { story: moment.s, photosByDay: new Map<number, Moment[]>() };
+    const day = moment.date.getDate();
+    const photos = row.photosByDay.get(day) ?? [];
+    photos.push(moment);
+    row.photosByDay.set(day, photos);
+    challenges.set(moment.s.id, row);
+  }
+
+  const earlierDates = Array.from({ length: days + 1 }, (): number[] => []);
+  const rows = [...challenges.values()].map(({ story, photosByDay }) => {
+    const groups = [...photosByDay].sort(([a], [b]) => a - b).map(([day, photos]) => ({ day, photos }));
+    // Leave space between consecutive dates in the same row, expanding the shared calendar only when necessary.
+    for (let i = 1; i < groups.length; i++) {
+      earlierDates[groups[i].day].push(groups[i - 1].day);
     }
-
-    // Place the longest visible threads first; short threads and single photos can use their gaps.
-    const plans = [...threads.values()]
-      .map((thread) => planThread(thread, days))
-      .sort((a, b) => {
-        const extent = (plan: typeof a) => plan.points[plan.points.length - 1].x - plan.points[0].x;
-        return extent(b) - extent(a) || a.points[0].x - b.points[0].x;
-      });
-    const usedTracks: Span[][] = [];
-    const top = height;
-
-    for (const { points, spans } of plans) {
-      let firstTrack = 0;
-      while (!spans.every((segments, offset) =>
-        segments.every((segment) =>
-          (usedTracks[firstTrack + offset] ?? []).every((used) => canShareTrack(used, segment)),
-        ),
-      )) {
-        firstTrack++;
-      }
-
-      spans.forEach((segments, offset) => {
-        const track = firstTrack + offset;
-        usedTracks[track] = [...(usedTracks[track] ?? []), ...segments];
-      });
-      for (const { moment, x, track } of points) {
-        positioned.set(moment.key, { ...moment, x, y: top + 55 + (firstTrack + track) * TRACK_HEIGHT });
-      }
-    }
-
-    const laneHeight = Math.max(112, usedTracks.length * TRACK_HEIGHT + 12);
-    height += laneHeight;
-    return { category, top, height: laneHeight };
+    return { story, groups };
   });
 
-  return { moments: moments.map((moment) => positioned.get(moment.key) ?? moment), lanes, height };
+  const step = (MAP_LAST_DAY - MAP_FIRST_DAY) / days;
+  const dayX = [MAP_FIRST_DAY - step / 2];
+  for (let day = 1; day <= days; day++) {
+    dayX[day] = Math.max(dayX[day - 1] + step, ...earlierDates[day].map((earlier) => dayX[earlier] + DATE_SPACING));
+  }
+
+  const expansion = Math.max(0, dayX[days] + step / 2 - MAP_LAST_DAY);
+  const weekEdges = Array.from({ length: days + 1 }, (_, day) => {
+    if (day === 0) return MAP_FIRST_DAY;
+    if (day === days) return MAP_LAST_DAY + expansion;
+    return (dayX[day] + dayX[day + 1]) / 2;
+  });
+
+  let height = 62;
+  const lanes = (Object.keys(mapCategoryMeta) as MapCategory[]).map((category) => {
+    const top = height;
+    const categoryRows = rows.filter((row) => row.story.category === category)
+      .map((row, index) => ({ ...row, y: top + 88 + index * ROW_HEIGHT }));
+    const laneHeight = categoryRows.length ? 42 + categoryRows.length * ROW_HEIGHT : 64;
+    height += laneHeight;
+    return { category, top, height: laneHeight, rows: categoryRows };
+  });
+
+  return { lanes, height, width: MAP_WIDTH + expansion, expansion, dayX, weekEdges };
 }
