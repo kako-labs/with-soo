@@ -7,6 +7,25 @@ Extriver Hack the Audience 2026 출품작.
 - 설계·조사 문서: [kako-labs/extriver-hackathon](https://github.com/kako-labs/extriver-hackathon) (`설계/개발-설계.md`)
 - 이 레포에는 코드만 둡니다.
 
+## 팀 미리보기
+
+Node.js 20.9 이상이 필요합니다. 저장소 접근 권한이 있는 팀원은 아래 명령으로 각자 컴퓨터에서 실행할 수 있습니다.
+
+```bash
+git clone --branch codex/together-challenge-branches https://github.com/kako-labs/with-soo.git with-soo-preview
+cd with-soo-preview
+npm ci
+npm run demo
+```
+
+터미널에 표시된 주소(기본 `http://127.0.0.1:3000`)로 들어가세요. Windows PowerShell에서 npm 스크립트 실행이 차단되면 `npm.cmd ci`와 `npm.cmd run demo`를 사용하세요.
+
+- **Today**에서 **How to make it**은 레시피를, **Share my photo**는 사진 올리기를 엽니다. 샘플 사진으로 저장한 뒤 **View my moment**로 방금 저장한 사진을 확인할 수 있습니다.
+- **Together**에서 카드 스택을 위아래로 드래그해 챌린지와 연결된 사진을 둘러보세요.
+- **My story**의 스탬프와 지도는 10월·11월 가상 기록으로 채웠습니다. 상단 알림에서 SOO 메모를 누르면 해당 사진이 열립니다.
+
+미리보기는 이 컴퓨터의 `.data/team-preview/`에 가상 기록과 테스트용 업로드를 저장합니다. 별도 DB 설치나 계정 키는 필요 없습니다.
+
 ## 실행
 
 ```bash
