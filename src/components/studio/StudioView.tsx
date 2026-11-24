@@ -89,7 +89,7 @@ export function StudioView() {
                 </span>
               </button>
             ))}
-            <p>{queue && !personal.length ? "No reaction requests yet." : "Demo creator account. Sample fans are mixed in."}</p>
+            <p>{queue && !personal.length ? "No photos sent to you yet." : "Demo creator account. Sample fans are mixed in."}</p>
           </aside>
           {person ? (
             <section className="reply-workspace">
