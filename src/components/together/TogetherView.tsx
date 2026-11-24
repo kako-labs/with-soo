@@ -155,38 +155,40 @@ export function TogetherView() {
 
   return (
     <div className={styles.page} data-photos-loading={!hydrated ? "" : undefined}>
-      <header className={styles.heading}>
-        <h1>Little things <em>with Soo.</em></h1>
-      </header>
+      <section className={styles.gallery}>
+        <header className={styles.heading}>
+          <h1>Little things <em>with Soo.</em></h1>
+        </header>
 
-      {current ? (
-        <div className={styles.stage} data-category={current.category} aria-label="Drag up or down to browse challenges" role="region" tabIndex={0}
-          ref={surface} {...navigation}>
-          <div className={styles.laneLabels} aria-hidden="true">
-            <span>Soo’s challenges</span>
-            <span>My photos</span>
-          </div>
-          <div className={styles.lanes}>
-            <div className={styles.deck}>
-              {visible.map((challenge, visibleIndex) => {
-                const index = first + visibleIndex;
-                return <ArchiveCard key={challenge.id} challenge={challenge} offset={index - position}
-                  active={index === nearest} onOpen={() => openChallenge(challenge.id)} />;
-              })}
+        {current ? (
+          <div className={styles.stage} data-category={current.category} aria-label="Drag up or down to browse challenges" role="region" tabIndex={0}
+            ref={surface} {...navigation}>
+            <div className={styles.laneLabels} aria-hidden="true">
+              <span>Soo’s challenges</span>
+              <span>My photos</span>
             </div>
-            <MyBranch key={current.id} challenge={current} submissions={currentPhotos}
-              onAdd={() => openCompose({ challengeId: current.id })}
-              onPhoto={(submission) => openOwnPhoto(submission, current)}
-              onCollection={() => openCollection(current, currentPhotos)} />
+            <div className={styles.lanes}>
+              <div className={styles.deck}>
+                {visible.map((challenge, visibleIndex) => {
+                  const index = first + visibleIndex;
+                  return <ArchiveCard key={challenge.id} challenge={challenge} offset={index - position}
+                    active={index === nearest} onOpen={() => openChallenge(challenge.id)} />;
+                })}
+              </div>
+              <MyBranch key={current.id} challenge={current} submissions={currentPhotos}
+                onAdd={() => openCompose({ challengeId: current.id })}
+                onPhoto={(submission) => openOwnPhoto(submission, current)}
+                onCollection={() => openCollection(current, currentPhotos)} />
+            </div>
+            <div className={styles.guide}>
+              <span className={styles.dragHint}><i aria-hidden="true" />{guide}</span>
+              <span aria-live="polite" className={styles.counter}>{selected + 1} / {challengeList.length}</span>
+            </div>
           </div>
-          <div className={styles.guide}>
-            <span className={styles.dragHint}><i aria-hidden="true" />{guide}</span>
-            <span aria-live="polite" className={styles.counter}>{selected + 1} / {challengeList.length}</span>
-          </div>
-        </div>
-      ) : (
-        <p>No challenges yet.</p>
-      )}
+        ) : (
+          <p>No challenges yet.</p>
+        )}
+      </section>
 
       <details className={styles.community}>
         <summary>Community photos</summary>

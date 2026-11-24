@@ -14,7 +14,7 @@ import {
 import {
   mapCaptions, mapCategoryMeta, mapStories, type MapCategory,
 } from "@/lib/mock/map";
-import { mapBaseCss, mapEmbeddedCss, recordedMapCss, storyMapTheme } from "./mapStyles";
+import { mapBaseCss, mapEmbeddedCss, mobileMapCss, recordedMapCss, storyMapTheme } from "./mapStyles";
 import { storyCardCss } from "./storyCardCss";
 import { usePreview } from "@/lib/preview-state";
 import {
@@ -76,6 +76,74 @@ const PAPER_NODE = (
   </span>
 );
 
+function groupCover(photos: Moment[]) {
+  return photos.findLast((moment) => moment.reply) ?? photos[photos.length - 1];
+}
+
+function MobileMap({ lanes, filter, hydrated, selected, openMoment }: {
+  lanes: ReturnType<typeof positionRecordedMonth>["lanes"];
+  filter: Filter;
+  hydrated: boolean;
+  selected: string | null;
+  openMoment: (key: string) => void;
+}) {
+  const visibleLanes = lanes.filter(({ category }) => filter === "all" || category === filter);
+  const photoButton = (photos: Moment[], showChallenge = false) => {
+    const moment = groupCover(photos);
+    const selectedHere = photos.some((photo) => photo.key === selected);
+    const count = photos.length > 1 ? `${photos.length} photos` : `attempt ${moment.index + 1}`;
+    const date = shortDate.format(moment.date);
+
+    return (
+      <button className="mobile-moment" key={moment.key} type="button"
+        data-attempts={photos.map((photo) => photo.key).join(" ")} data-challenge={moment.s.id}
+        aria-pressed={selectedHere}
+        aria-label={`${date}: ${moment.s.title}, ${count}${moment.reply ? ", Soo left a note" : ""}`}
+        onClick={() => openMoment(moment.key)}>
+        <span className="mobile-moment-photo" data-pile={photos.length > 1 || undefined}>
+          {moment.e.image ? <img src={moment.e.image} alt="" loading="lazy" /> : PAPER_NODE}
+          {moment.reply && <span className="mobile-reply-pin"><img src="/assets/soo-story.jpg" alt="" /></span>}
+          {photos.length > 1 && <span className="mobile-pile-count">{photos.length}</span>}
+        </span>
+        <time dateTime={moment.date.toISOString()}>{date}</time>
+        {showChallenge && <strong>{moment.s.title}</strong>}
+      </button>
+    );
+  };
+
+  return (
+    <div className="mobile-map">
+      {visibleLanes.map(({ category, rows }) => {
+        const standalone = rows.filter((row) => row.standalone);
+        const connected = rows.filter((row) => !row.standalone);
+        return (
+          <section className="mobile-map-lane" data-category={category} key={category}
+            aria-label={mapCategoryMeta[category].name}>
+            <h2><i className={`color-dot ${category}`} />{mapCategoryMeta[category].name}</h2>
+            {connected.map(({ story, groups }) => (
+              <div className="mobile-thread" key={story.id} data-thread={story.id}>
+                <h3>{story.title}</h3>
+                <div className="mobile-tries">{groups.map(({ photos }) => photoButton(photos))}</div>
+              </div>
+            ))}
+            {standalone.length > 0 && (
+              <div className="mobile-standalone">
+                {connected.length > 0 && <h3>More moments</h3>}
+                <div className="mobile-tries">{standalone.map(({ groups }) => photoButton(groups[0].photos, true))}</div>
+              </div>
+            )}
+          </section>
+        );
+      })}
+      {visibleLanes.length === 0 && (
+        <p className="mobile-map-empty">
+          {hydrated ? "No moments in this part of your story yet." : "Loading your moments…"}
+        </p>
+      )}
+    </div>
+  );
+}
+
 function MapContent({ embedded, root, requestedMomentId }: {
   embedded: boolean;
   root: ShadowRoot;
@@ -114,8 +182,6 @@ function MapContent({ embedded, root, requestedMomentId }: {
   const history = example ? all : recorded;
   const layout = positionRecordedMonth(all, days);
   const rows = layout.lanes.flatMap((lane) => lane.rows);
-  const latest = thisMonth.at(-1);
-  const latestX = latest ? layout.dayX[latest.date.getDate()] : undefined;
   const sceneWidth = layout.width;
   const match = useCallback((m: Moment) => filter === "all" || m.s.category === filter, [filter]);
   const shown = all.filter(match);
@@ -131,13 +197,8 @@ function MapContent({ embedded, root, requestedMomentId }: {
     const viewport = windowRef.current;
     if (!viewport) return;
 
-    // Start near the most recent photo on a narrow map.
-    if (window.innerWidth <= 700 && latestX !== undefined) {
-      viewport.scrollLeft = latestX / sceneWidth * viewport.scrollWidth - (viewport.clientWidth - 52);
-    } else {
-      viewport.scrollLeft = example && window.innerWidth <= 700 ? 90 : 0;
-    }
-  }, [activeMonth, example, latestX, sceneWidth]);
+    viewport.scrollLeft = 0;
+  }, [activeMonth, example]);
 
   // 서랍(dialog) 열기
   useEffect(() => {
@@ -154,7 +215,8 @@ function MapContent({ embedded, root, requestedMomentId }: {
     if (!d) return;
     const onClose = () => {
       const key = selectedRef.current;
-      const b = key ? root.querySelector<HTMLElement>(`.moment-node[data-attempts~="${CSS.escape(key)}"]`) : null;
+      const b = key ? [...root.querySelectorAll<HTMLElement>(`button[data-attempts~="${CSS.escape(key)}"]`)]
+        .find((button) => button.getClientRects().length > 0) : null;
       b?.focus({ preventScroll: true });
       if (requestedMomentId && openedRequest.current === requestedMomentId) {
         router.replace("/me", { scroll: false });
@@ -235,7 +297,7 @@ function MapContent({ embedded, root, requestedMomentId }: {
   );
   return (
     <>
-      <style>{mapBaseCss + (embedded ? "\n" + mapEmbeddedCss : "") + storyCardCss + recordedMapCss + storyMapTheme}</style>
+      <style>{mapBaseCss + (embedded ? "\n" + mapEmbeddedCss : "") + storyCardCss + recordedMapCss + storyMapTheme + mobileMapCss}</style>
       {!embedded && (
         <>
           <a
@@ -373,7 +435,7 @@ function MapContent({ embedded, root, requestedMomentId }: {
                 </svg>
                 <div id="map-nodes">
                   {rows.flatMap(({ story, y, standalone, groups }) => groups.map(({ day, photos }) => {
-                    const m = photos.findLast((moment) => moment.reply) ?? photos[photos.length - 1];
+                    const m = groupCover(photos);
                     const pile = photos.length > 1;
                     const pressed = photos.some((photo) => photo.key === selected);
                     const known = photos.some((photo) => lastKeys.has(photo.key));
@@ -421,7 +483,8 @@ function MapContent({ embedded, root, requestedMomentId }: {
                 </div>
               </div>
             </div>
-            <p className="mobile-hint">Swipe to explore · Tap a photo</p>
+            <MobileMap lanes={layout.lanes} filter={filter} hydrated={hydrated}
+              selected={selected} openMoment={openMoment} />
           </div>
           <div className="map-legend">
             <div>

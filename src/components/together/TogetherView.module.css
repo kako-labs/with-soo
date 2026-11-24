@@ -517,3 +517,129 @@
     transform: translate3d(var(--deck-x), var(--deck-y), var(--deck-z));
   }
 }
+
+@media (max-width: 760px) {
+  :global(.app-shell):has(.page) > :global(.topbar) {
+    display: none;
+  }
+
+  :global(main#main):has(.page) {
+    padding: 0;
+  }
+
+  .gallery {
+    display: grid;
+    grid-template-rows: minmax(0, 1fr);
+    min-height: calc(100dvh - 62px - env(safe-area-inset-bottom));
+    background: #f8f3fa;
+  }
+
+  .heading {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    padding: 0;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .stage {
+    --lane-gap: 20px;
+    --scene-width: 446px;
+    height: auto;
+    min-height: 365px;
+    grid-template-rows: 50px minmax(0, 1fr) 48px;
+    padding: env(safe-area-inset-top) 16px 0;
+    border-width: 0 0 1px;
+    border-radius: 0;
+    box-shadow: none;
+    touch-action: auto;
+  }
+
+  .laneLabels, .lanes {
+    grid-template-columns: minmax(0, 1.9fr) minmax(0, 1fr);
+  }
+
+  .laneLabels {
+    align-items: center;
+    padding-bottom: 0;
+    font-size: 12px;
+  }
+
+  .lanes {
+    padding: 28px 0 0;
+    touch-action: pinch-zoom;
+  }
+
+  .deck {
+    width: min(100%, 225px);
+    aspect-ratio: .60;
+  }
+
+  .deckCard[aria-hidden="true"] > img {
+    object-position: center 67%;
+    transform: scale(1.38);
+    transform-origin: 50% 95%;
+  }
+
+  .cardCopy {
+    inset: auto 12px 11px;
+  }
+
+  .cardTitle {
+    font-size: clamp(22px, 6.4vw, 30px);
+  }
+
+  .cardAction, .photo span, .addPhoto, .more, .emptyBranch {
+    font-size: 11px;
+  }
+
+  .branchItems {
+    gap: 11px;
+  }
+
+  .addPhoto, .more {
+    min-height: 34px;
+  }
+
+  .branchActions {
+    gap: 0 7px;
+  }
+
+  .guide {
+    font-size: 12px;
+  }
+
+  .counter {
+    font-size: 11px;
+  }
+
+  .community {
+    margin: 8px 16px 0;
+  }
+}
+
+@media (max-width: 760px) and (max-height: 650px) {
+  .stage {
+    min-height: 348px;
+    grid-template-rows: 29px minmax(0, 1fr) 36px;
+  }
+
+  .lanes {
+    padding-top: 39px;
+  }
+
+  .deck {
+    aspect-ratio: .87;
+  }
+
+  .cardTitle {
+    font-size: clamp(19px, 6vw, 25px);
+  }
+
+  .photo img {
+    aspect-ratio: 1.8;
+  }
+}
