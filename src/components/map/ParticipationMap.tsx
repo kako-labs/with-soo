@@ -17,7 +17,7 @@ import { mapBaseCss, mapEmbeddedCss, recordedMapCss } from "./mapStyles";
 import { storyCardCss } from "./storyCardCss";
 import { usePreview } from "@/lib/preview-state";
 import {
-  MAP_FIRST_DAY, MAP_LAST_DAY, MAP_WIDTH, monthNumber, monthStart, positionRecordedMonth, recordedMoments, type Moment,
+  MAP_WIDTH, monthNumber, monthStart, positionRecordedMonth, recordedDayX, recordedMoments, type Moment,
 } from "./withMySubmissions";
 import { useOpenCompose } from "@/components/compose/useOpenCompose";
 
@@ -128,7 +128,7 @@ function MapContent({ embedded, root }: { embedded: boolean; root: ShadowRoot })
 
     // Start near the most recent photo on a narrow map.
     if (window.innerWidth <= 700 && latestDay) {
-      const position = MAP_FIRST_DAY + (MAP_LAST_DAY - MAP_FIRST_DAY) * (latestDay - 0.5) / days;
+      const position = recordedDayX(latestDay, days);
       viewport.scrollLeft = position / MAP_WIDTH * viewport.scrollWidth - viewport.clientWidth * 0.65;
     } else {
       viewport.scrollLeft = example && window.innerWidth <= 700 ? 90 : 0;

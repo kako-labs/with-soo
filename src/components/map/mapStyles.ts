@@ -32,6 +32,9 @@ export const recordedMapCss = `
   height: var(--recorded-map-height);
   min-height: 0;
 }
+.map-scene[data-recorded] .moment-node {
+  width: min(108px, 9.1%);
+}
 .map-scene[data-recorded] .week-grid {
   right: 5%;
 }

@@ -59,27 +59,92 @@ export function recordedMoments(state: PreviewState): Moment[] {
     });
 }
 
-export function positionRecordedMonth(moments: Moment[], days: number) {
-  const positioned: Moment[] = [];
-  let height = 62;
-  const lanes = (Object.keys(mapCategoryMeta) as MapCategory[]).map((category) => {
-    const rowEnds: number[] = [];
-    const top = height;
+const CARD_SPACING = 111;
+const TRACK_HEIGHT = 116;
 
-    for (const moment of moments.filter((m) => m.s.category === category)) {
-      const x = MAP_FIRST_DAY + (MAP_LAST_DAY - MAP_FIRST_DAY) * (moment.date.getDate() - 0.5) / days;
-      // Neighboring dates can share a track only when their photo frames have room.
-      const available = rowEnds.findIndex((end) => x - end >= 138);
-      const row = available < 0 ? rowEnds.length : available;
+type Span = { start: number; end: number };
 
-      rowEnds[row] = x;
-      positioned.push({ ...moment, x, y: top + 55 + row * 116 });
+export function recordedDayX(day: number, days: number) {
+  return MAP_FIRST_DAY + (MAP_LAST_DAY - MAP_FIRST_DAY) * (day - 0.5) / days;
+}
+
+function planThread(thread: Moment[], days: number) {
+  const lastPhotoByTrack: number[] = [];
+  const points = thread.map((moment) => {
+    const x = recordedDayX(moment.date.getDate(), days);
+    const freeTrack = lastPhotoByTrack.findIndex((previous) => x - previous >= CARD_SPACING);
+    const track = freeTrack === -1 ? lastPhotoByTrack.length : freeTrack;
+    lastPhotoByTrack[track] = x;
+    return { moment, x, track };
+  });
+
+  const spans = lastPhotoByTrack.map((): Span[] => []);
+  for (const [index, point] of points.entries()) {
+    const previous = points[index - 1];
+    if (!previous) {
+      spans[point.track].push({ start: point.x, end: point.x });
+      continue;
     }
 
-    const laneHeight = Math.max(112, rowEnds.length * 116 + 12);
+    // Reserve all rows the connector crosses, so later threads cannot put a photo in its way.
+    const start = Math.min(previous.track, point.track);
+    const end = Math.max(previous.track, point.track);
+    for (let track = start; track <= end; track++) {
+      spans[track].push({ start: previous.x, end: point.x });
+    }
+  }
+  return { points, spans };
+}
+
+function canShareTrack(first: Span, second: Span) {
+  return first.end + CARD_SPACING <= second.start || second.end + CARD_SPACING <= first.start;
+}
+
+export function positionRecordedMonth(moments: Moment[], days: number) {
+  const positioned = new Map<string, Moment>();
+  let height = 62;
+
+  const lanes = (Object.keys(mapCategoryMeta) as MapCategory[]).map((category) => {
+    const threads = new Map<string, Moment[]>();
+    for (const moment of moments.filter((m) => m.s.category === category)) {
+      const thread = threads.get(moment.s.id) ?? [];
+      thread.push(moment);
+      threads.set(moment.s.id, thread);
+    }
+
+    // Place the longest visible threads first; short threads and single photos can use their gaps.
+    const plans = [...threads.values()]
+      .map((thread) => planThread(thread, days))
+      .sort((a, b) => {
+        const extent = (plan: typeof a) => plan.points[plan.points.length - 1].x - plan.points[0].x;
+        return extent(b) - extent(a) || a.points[0].x - b.points[0].x;
+      });
+    const usedTracks: Span[][] = [];
+    const top = height;
+
+    for (const { points, spans } of plans) {
+      let firstTrack = 0;
+      while (!spans.every((segments, offset) =>
+        segments.every((segment) =>
+          (usedTracks[firstTrack + offset] ?? []).every((used) => canShareTrack(used, segment)),
+        ),
+      )) {
+        firstTrack++;
+      }
+
+      spans.forEach((segments, offset) => {
+        const track = firstTrack + offset;
+        usedTracks[track] = [...(usedTracks[track] ?? []), ...segments];
+      });
+      for (const { moment, x, track } of points) {
+        positioned.set(moment.key, { ...moment, x, y: top + 55 + (firstTrack + track) * TRACK_HEIGHT });
+      }
+    }
+
+    const laneHeight = Math.max(112, usedTracks.length * TRACK_HEIGHT + 12);
     height += laneHeight;
     return { category, top, height: laneHeight };
   });
 
-  return { moments: positioned, lanes, height };
+  return { moments: moments.map((moment) => positioned.get(moment.key) ?? moment), lanes, height };
 }
