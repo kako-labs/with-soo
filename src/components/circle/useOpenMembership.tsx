@@ -21,8 +21,8 @@ function MembershipBody() {
         <div>
           <Icon name="heart" />
           <section>
-            <strong>A personal reaction to your attempt</strong>
-            <p>Ask Soo to look at your moment. 2 requests a month, answered within 7 days.</p>
+            <strong>A direct line to Soo</strong>
+            <p>Send your photos straight to Soo, as many as you like. She sends a note to the ones that speak to her.</p>
           </section>
         </div>
         <div>

@@ -9,7 +9,7 @@ import { usePreview } from "@/lib/preview-state";
 import { challenges } from "@/lib/mock/challenges";
 import { posts } from "@/lib/mock/community";
 import { voteOptions } from "@/lib/mock/circle";
-import { REACTIONS_PER_MONTH, dayLabel, reactionsLeft, submittedAt } from "@/lib/records";
+import { dayLabel, submittedAt } from "@/lib/records";
 import { useOpenCompose } from "@/components/compose/useOpenCompose";
 import { useOverlay } from "@/components/ui/Overlay";
 import { useOpenMembership } from "./useOpenMembership";
@@ -22,7 +22,7 @@ const PRICE = "$3.99";
 const INNER = ["/assets/rice-2.jpg", "/assets/walk.jpg", "/assets/noodles.jpg"];
 const OUTER = ["/assets/meal-2.jpg", "/assets/table.jpg", "/assets/rice-1.jpg", "/assets/meal-1.jpg", "/assets/chicken.jpg"];
 
-function Orbit({ you, left }: { you?: string; left?: number }) {
+function Orbit({ you, sent, replied }: { you?: string; sent?: number; replied?: number }) {
   const inner = you ? [you, ...INNER.slice(1)] : INNER;
   const place = (i: number, n: number, offset: number) => ({ "--a": `${(360 / n) * i + offset}deg` }) as CSSProperties;
   return (
@@ -47,7 +47,7 @@ function Orbit({ you, left }: { you?: string; left?: number }) {
           </span>
         ))}
       </div>
-      {typeof left === "number" ? <AllowanceRing left={left} /> : null}
+      {typeof sent === "number" ? <RepliedRing sent={sent} replied={replied ?? 0} /> : null}
       <span className="co-center">
         <img src="/assets/soo-story.jpg" alt="" />
       </span>
@@ -55,23 +55,16 @@ function Orbit({ you, left }: { you?: string; left?: number }) {
   );
 }
 
-/** SOO 둘레의 고리: 이번 달 답장 (남은 칸은 빛나고, 쓴 칸은 옅게) */
-function AllowanceRing({ left }: { left: number }) {
-  const r = 46, c = 2 * Math.PI * r, gap = 6;
-  const seg = c / REACTIONS_PER_MONTH - gap;
+/** SOO 둘레의 고리: 보낸 사진 중 SOO가 답장한 만큼 빛난다 (횟수 제한 없음, 11/24) */
+function RepliedRing({ sent, replied }: { sent: number; replied: number }) {
+  const r = 46, c = 2 * Math.PI * r;
+  const part = sent ? (replied / sent) * c : 0;
   return (
     <svg className="co-allow" viewBox="0 0 100 100">
-      {Array.from({ length: REACTIONS_PER_MONTH }, (_, i) => (
-        <circle
-          key={i}
-          cx="50"
-          cy="50"
-          r={r}
-          className={i < left ? "on" : "off"}
-          strokeDasharray={`${seg} ${c - seg}`}
-          strokeDashoffset={-(i * (seg + gap)) + c / 4}
-        />
-      ))}
+      <circle cx="50" cy="50" r={r} className="off" />
+      {part > 0 ? (
+        <circle cx="50" cy="50" r={r} className="on" strokeDasharray={`${part} ${c - part}`} strokeDashoffset={c / 4} />
+      ) : null}
     </svg>
   );
 }
@@ -94,7 +87,7 @@ function JoinCircle() {
             <br />
             <em>Soo’s Circle.</em>
           </h1>
-          <p>Share what you tried. Soo looks at it and writes back to you. And you help choose what we all try next.</p>
+          <p>Send what you tried straight to Soo, as often as you like. She writes back when a moment speaks to her. And you help choose what we all try next.</p>
           <button className="co-join" onClick={() => openMembership()}>
             Join for {PRICE} <span>/ month</span>
           </button>
@@ -105,8 +98,8 @@ function JoinCircle() {
       <section className="co-perks">
         <div className="co-bubble">
           <Icon name="heart" />
-          <strong>A reply, just for you</strong>
-          <span>Soo writes back to your photo · {REACTIONS_PER_MONTH} a month, within 7 days</span>
+          <strong>A direct line to Soo</strong>
+          <span>Send your photos straight to Soo, as many as you like. She sends a note to the ones that speak to her.</span>
         </div>
         <div className="co-bubble alt">
           <Icon name="people" />
@@ -118,8 +111,8 @@ function JoinCircle() {
       <section className="co-path">
         {[
           ["Share a photo", "Try today’s challenge your way"],
-          ["Ask Soo", "Tick “ask Soo to react”"],
-          ["Soo writes back", "On your story and in 🔔"],
+          ["Send it to Soo", "Tick “send to Soo” when you share"],
+          ["Maybe a note back", "When it speaks to her · on your story and in 🔔"],
         ].map(([t, s], i) => (
           <div key={t} className="co-step">
             <span>{i + 1}</span>
@@ -136,9 +129,9 @@ function MyCircle() {
   const { state, hydrated, vote, leaveCircle } = usePreview();
   const openCompose = useOpenCompose();
   const { toast } = useOverlay();
-  const left = reactionsLeft(state);
   const requests = state.submissions.filter((s) => s.request).sort((a, b) => submittedAt(b) - submittedAt(a));
   const mine = state.submissions[0];
+  const repliedCount = requests.filter((s) => state.creatorReplies?.["local:" + s.id]).length;
   const renews = hydrated
     ? new Date(new Date().getFullYear(), new Date().getMonth() + 1, 1).toLocaleDateString("en-US", { month: "short", day: "numeric" })
     : "";
@@ -146,21 +139,19 @@ function MyCircle() {
   return (
     <div className="co">
       <section className="co-stage member">
-        <Orbit you={mine?.image || posts[0].image} left={left} />
+        <Orbit you={mine?.image || posts[0].image} sent={requests.length} replied={repliedCount} />
         <div className="co-copy">
           <span className="co-eyebrow">YOU’RE IN SOO’S CIRCLE</span>
           <h1>
-            <em>{left}</em> of {REACTIONS_PER_MONTH}
+            <em>{requests.length}</em> sent to Soo
             <br />
-            replies left
+            <em>{repliedCount}</em> {repliedCount === 1 ? "note" : "notes"} back
           </h1>
           <p>
-            {left
-              ? "Share a photo and tick “ask Soo to react”. She writes back within 7 days."
-              : "You’ve used this month’s replies. New ones arrive on the 1st."}
+            Send as many as you like. Soo replies to the moments that speak to her, so not every photo gets a note, and that’s okay.
           </p>
-          <button className="co-join" disabled={!left} onClick={() => openCompose({})}>
-            <Icon name="camera" /> Share & ask Soo
+          <button className="co-join" onClick={() => openCompose({})}>
+            <Icon name="camera" /> Share & send to Soo
           </button>
           <small>
             {PRICE} / month{renews ? ` · renews ${renews}` : ""} · sample, no payment
@@ -169,7 +160,7 @@ function MyCircle() {
       </section>
 
       <section className="co-requests">
-        <h2>Your requests</h2>
+        <h2>Sent to Soo</h2>
         {requests.length ? (
           <div className="co-req-row">
             {requests.map((s) => {
@@ -179,16 +170,16 @@ function MyCircle() {
                 <article key={s.id} className={`co-req ${reply ? "replied" : "waiting"}`}>
                   <span className="co-req-photo">
                     <img src={s.image || c?.cover} alt="" />
-                    {reply ? <img className="co-req-soo" src="/assets/soo-story.jpg" alt="Soo replied" /> : null}
+                    {reply ? <img className="co-req-soo" src="/assets/soo-story.jpg" alt="Note from Soo" /> : null}
                   </span>
                   <small>{dayLabel(submittedAt(s))} · {c?.short ?? s.title}</small>
-                  {reply ? <p>“{reply}”</p> : <p className="wait">Waiting for Soo…</p>}
+                  {reply ? <p>“{reply}”</p> : <p className="wait">With Soo</p>}
                 </article>
               );
             })}
           </div>
         ) : (
-          <p className="co-empty">When you ask Soo about a photo, it appears here as a little circle.</p>
+          <p className="co-empty">Photos you send to Soo appear here as little circles.</p>
         )}
       </section>
 

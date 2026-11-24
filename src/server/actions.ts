@@ -3,14 +3,13 @@
 // 화면이 부르는 서버 함수 모음. 누가 부르는지는 늘 auth.ts에서 확인한다
 // (서버 함수는 화면 밖에서도 POST로 부를 수 있으므로).
 import { randomUUID } from "node:crypto";
-import { and, desc, eq, gte, inArray } from "drizzle-orm";
+import { and, desc, eq, inArray } from "drizzle-orm";
 import { z } from "zod";
 import { getDb, schema } from "@/server/db";
 import { currentUser, requireCreator } from "@/server/auth";
 import { challenges } from "@/lib/mock/challenges";
 import { studioSamples } from "@/lib/mock/community";
 import { voteOptions } from "@/lib/mock/circle";
-import { REACTIONS_PER_MONTH } from "@/lib/records";
 import type { PreviewState, StudioRecord, Submission } from "@/lib/types";
 
 const { users, attempts, reactions, likes, votes } = schema;
@@ -33,11 +32,6 @@ function toSubmission(a: AttemptRow): Submission {
     createdAt: a.createdAt.getTime(),
   };
 }
-
-const monthStart = () => {
-  const now = new Date();
-  return new Date(now.getFullYear(), now.getMonth(), 1);
-};
 
 /** 지금 사용자의 화면 상태 전부 (앱이 처음 열릴 때 한 번) */
 export async function loadState(): Promise<PreviewState> {
@@ -130,15 +124,8 @@ export async function addAttempt(input: z.input<typeof attemptInput>): Promise<S
     .orderBy(desc(attempts.createdAt))
     .limit(1);
 
-  // 반응 요청: Circle이고 이번 달 2번 미만일 때만
-  let request = false;
-  if (data.request && user.circle) {
-    const used = await db
-      .select({ id: attempts.id })
-      .from(attempts)
-      .where(and(eq(attempts.userId, me.id), eq(attempts.request, true), gte(attempts.createdAt, monthStart())));
-    request = used.length < REACTIONS_PER_MONTH;
-  }
+  // SOO에게 보내기: Circle 회원이 체크한 것만. 횟수 제한 없음, 답장은 SOO가 하고 싶을 때 (11/24 결정)
+  const request = !!data.request && !!user.circle;
 
   const [row] = await db
     .insert(attempts)
@@ -211,7 +198,7 @@ export async function sendReply(recordId: string, text: string): Promise<void> {
   if (id.startsWith("local:")) {
     attemptId = id.slice("local:".length);
     const [a] = await db.select({ request: attempts.request }).from(attempts).where(eq(attempts.id, attemptId));
-    if (!a?.request) throw new Error("This moment did not ask for a reaction");
+    if (!a?.request) throw new Error("This moment was not sent to Soo");
   } else {
     if (!studioSamples.some((s) => s.id === id && s.request)) throw new Error("Unknown record");
     attemptId = id;

@@ -10,7 +10,6 @@ import { useOverlay } from "@/components/ui/Overlay";
 import { useOpenMembership } from "@/components/circle/useOpenMembership";
 import { usePreview } from "@/lib/preview-state";
 import { challenges } from "@/lib/mock/challenges";
-import { reactionsLeft, REACTIONS_PER_MONTH } from "@/lib/records";
 import {
   composeAdvance, emptyDraft, getCompose, revokeMedia, setCompose, setDraft, snapReview,
   STATUS_KEEP, useCompose, type ComposeStep, type SelectedMedia,
@@ -82,8 +81,7 @@ export function ComposeBody() {
   const cameraRef = useRef<HTMLInputElement>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const c = challenges[s.challengeId] ?? challenges.comfort;
-  const left = reactionsLeft(state);
-  const available = state.circle && left > 0;
+  const available = state.circle;
   const { draft, media } = s;
 
   // 단계가 바뀌면 맨 위로 (시안 modal.scrollTop=0)
@@ -312,10 +310,8 @@ export function ComposeBody() {
           />
           <span>
             {state.circle
-              ? available
-                ? `Ask Soo to see it and react. ${left} of ${REACTIONS_PER_MONTH} left this month.`
-                : "You’ve used both reactions this month. New ones open next month."
-              : "Want Soo to see it and react? That’s a Circle benefit."}
+              ? "Send this to Soo. She sends a note to the ones that speak to her."
+              : "Want to send this to Soo? That’s a Circle benefit."}
             {!state.circle && (
               <>
                 {" "}
@@ -366,7 +362,7 @@ export function ComposeFooter() {
       note: draft.note.trim(),
       privacy: draft.privacy,
       youtube: draft.youtube,
-      request: state.circle && draft.request && reactionsLeft(state) > 0,
+      request: state.circle && draft.request,
       image,
       filename: media.name,
     });
@@ -383,7 +379,7 @@ export function ComposeFooter() {
           <div className="success-flower"><Flower /></div>
           <h3>You made a little room<br />for yourself.</h3>
           <p>
-            Your moment is saved to your story. {submission.request ? "Soo will see it and react within 7 days." : ""}
+            Your moment is saved to your story. {submission.request ? "It’s on its way to Soo." : ""}
           </p>
           <div className="meta-chips" style={{ justifyContent: "center" }}>
             <span className="meta-chip">
