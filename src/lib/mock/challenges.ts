@@ -1,4 +1,5 @@
 import type { Challenge, ChallengeId } from "@/lib/types";
+import { archiveExamples } from "./archiveExamples";
 
 // 제휴 링크 예시 (실제 제휴 코드는 아직 없음 — utm으로 with soo에서 온 것만 표시)
 const shop = (q: string) => `https://www.amazon.com/s?k=${encodeURIComponent(q)}&utm_source=withsoo&utm_medium=affiliate`;
@@ -34,7 +35,7 @@ export const challenges: Record<ChallengeId, Challenge> = {
     categoryLabel: "Move a little",
     category: "outside",
     image: "/assets/walk.jpg",
-    cover: "/assets/walk.jpg",
+    cover: "/assets/quiet-walk.jpg",
     time: "Your own pace",
     description:
       "Step outside, leave the rush behind, and notice one small thing that makes you smile. Your version is enough.",
@@ -71,6 +72,7 @@ export const challenges: Record<ChallengeId, Challenge> = {
       "Keep it private, or share a small part of it with the table.",
     ],
   },
+  ...archiveExamples,
 };
 
 export const challengeList = Object.values(challenges);
