@@ -198,7 +198,7 @@ export async function sendReply(recordId: string, text: string): Promise<void> {
   if (id.startsWith("local:")) {
     attemptId = id.slice("local:".length);
     const [a] = await db.select({ request: attempts.request }).from(attempts).where(eq(attempts.id, attemptId));
-    if (!a?.request) throw new Error("This moment did not ask for a reaction");
+    if (!a?.request) throw new Error("This moment was not sent to Soo");
   } else {
     if (!studioSamples.some((s) => s.id === id && s.request)) throw new Error("Unknown record");
     attemptId = id;

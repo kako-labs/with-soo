@@ -102,7 +102,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             <Icon name="flower" />
             Made of small, shared moments.
           </span>
-          <span>Independent concept · Sample community &amp; reactions</span>
+          <span>Independent concept · Sample community &amp; notes</span>
           {/* 데모에서 SOO 화면으로 넘어가는 입구 (실서비스에서는 SOO 계정으로 로그인) */}
           <Link className="studio-switch" href="/studio">
             Soo’s studio (demo) →

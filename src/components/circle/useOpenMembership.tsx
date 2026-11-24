@@ -22,7 +22,7 @@ function MembershipBody() {
           <Icon name="heart" />
           <section>
             <strong>A direct line to Soo</strong>
-            <p>Send your photos straight to Soo, as many as you like. She replies to the ones that speak to her.</p>
+            <p>Send your photos straight to Soo, as many as you like. She sends a note to the ones that speak to her.</p>
           </section>
         </div>
         <div>

@@ -51,16 +51,16 @@ export function StudioView() {
     const text = replyText.trim();
     if (!text) {
       document.getElementById("creator-reply")?.focus();
-      toast("Add a little response first.");
+      toast("Add a little note first.");
       return;
     }
     if (!(await reply(id, text))) {
-      toast("The reply could not be sent. Please try again.");
+      toast("The note could not be sent. Please try again.");
       return;
     }
     setQueue((q) => (q ? { ...q, replies: { ...q.replies, [id]: text } } : q));
     setReplyDraft(null);
-    toast("Reply sent. The fan sees it on their map and in notifications.");
+    toast("Note sent. The fan sees it on their map and in notifications.");
   };
 
   return (
@@ -85,7 +85,7 @@ export function StudioView() {
                 <span>
                   <strong>{s.author}</strong>
                   <small>{s.changed ? "Came back for another try" : "A first little beginning"}</small>
-                  <small>{replies[s.id] ? "Replied" : "Waiting for your reply"}</small>
+                  <small>{replies[s.id] ? "Note sent" : "Waiting for your note"}</small>
                 </span>
               </button>
             ))}
@@ -129,7 +129,7 @@ export function StudioView() {
                 </figure>
               </div>
               <div className="reply-compose">
-                <label htmlFor="creator-reply">A little response, in your own words</label>
+                <label htmlFor="creator-reply">A little note, in your own words</label>
                 <textarea
                   className="form-field"
                   id="creator-reply"
@@ -140,14 +140,14 @@ export function StudioView() {
                 />
                 <div>
                   <button className="text-button" onClick={() => setReplyDraft({ id: person.id, text: SAMPLE_REPLY })}>
-                    Use an illustrative reply
+                    Use a sample note
                   </button>
                   <button className="btn btn-primary" onClick={() => keepReply(person.id)}>
                     <Icon name="heart" />
-                    Send reply
+                    Send note
                   </button>
                 </div>
-                <small>Text reply for now. The fan sees it on their map and in notifications.</small>
+                <small>Text notes for now. The fan sees it on their map and in notifications.</small>
               </div>
             </section>
           ) : null}

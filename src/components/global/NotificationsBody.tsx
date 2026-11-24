@@ -30,7 +30,7 @@ export function NotificationsBody() {
             <Icon name="heart" />
           </span>
           <section>
-            <strong>Soo reacted to your moment.</strong>
+            <strong>Soo sent you a note.</strong>
             <p>“{state.creatorReplies["local:" + s.id]}”</p>
           </section>
         </button>

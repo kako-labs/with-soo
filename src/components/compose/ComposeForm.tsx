@@ -310,7 +310,7 @@ export function ComposeBody() {
           />
           <span>
             {state.circle
-              ? "Send this to Soo. She replies to the ones that speak to her."
+              ? "Send this to Soo. She sends a note to the ones that speak to her."
               : "Want to send this to Soo? That’s a Circle benefit."}
             {!state.circle && (
               <>

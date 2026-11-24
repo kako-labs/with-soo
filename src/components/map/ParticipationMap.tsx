@@ -350,7 +350,7 @@ function MapContent({ embedded, root }: { embedded: boolean; root: ShadowRoot })
                       <span className="node-photo">{m.e.image ? <img src={m.e.image} alt="" /> : PAPER_NODE}</span>
                       {m.reply ? (
                         <span className="soo-pin">
-                          <img src="/assets/soo-story.jpg" alt="Soo left a sample reply" />
+                          <img src="/assets/soo-story.jpg" alt="Soo left a note" />
                         </span>
                       ) : null}
                       <span className="node-caption">
@@ -381,7 +381,7 @@ function MapContent({ embedded, root }: { embedded: boolean; root: ShadowRoot })
               </span>
               <span>
                 <img src="/assets/soo-story.jpg" alt="" />
-                Soo replied
+                Note from Soo
               </span>
             </div>
             <span className="map-tip">Tap a photo to open it</span>
@@ -409,7 +409,7 @@ function MapContent({ embedded, root }: { embedded: boolean; root: ShadowRoot })
         </section>
         <footer>
           <span className="sample-mark">DESIGN PREVIEW</span>
-          <span>Olivia’s fictional December. Reference photos and illustrative Soo replies.</span>
+          <span>Olivia’s fictional December. Reference photos and illustrative notes from Soo.</span>
           <Link href="/me">Back to the app</Link>
         </footer>
       </main>
@@ -454,7 +454,7 @@ function MapContent({ embedded, root }: { embedded: boolean; root: ShadowRoot })
                 <div className="sc-step-wrap" key={a.key}>
                   {i > 0 ? (
                     <span className={`sc-link ${thread[i - 1].reply ? "with-soo" : ""}`}>
-                      {thread[i - 1].reply ? <img src="/assets/soo-story.jpg" alt="Soo replied" /> : null}
+                      {thread[i - 1].reply ? <img src="/assets/soo-story.jpg" alt="Note from Soo" /> : null}
                     </span>
                   ) : null}
                   <button

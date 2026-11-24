@@ -99,7 +99,7 @@ function JoinCircle() {
         <div className="co-bubble">
           <Icon name="heart" />
           <strong>A direct line to Soo</strong>
-          <span>Send your photos straight to Soo, as many as you like. She replies to the ones that speak to her.</span>
+          <span>Send your photos straight to Soo, as many as you like. She sends a note to the ones that speak to her.</span>
         </div>
         <div className="co-bubble alt">
           <Icon name="people" />
@@ -170,7 +170,7 @@ function MyCircle() {
                 <article key={s.id} className={`co-req ${reply ? "replied" : "waiting"}`}>
                   <span className="co-req-photo">
                     <img src={s.image || c?.cover} alt="" />
-                    {reply ? <img className="co-req-soo" src="/assets/soo-story.jpg" alt="Soo replied" /> : null}
+                    {reply ? <img className="co-req-soo" src="/assets/soo-story.jpg" alt="Note from Soo" /> : null}
                   </span>
                   <small>{dayLabel(submittedAt(s))} · {c?.short ?? s.title}</small>
                   {reply ? <p>“{reply}”</p> : <p className="wait">With Soo</p>}
