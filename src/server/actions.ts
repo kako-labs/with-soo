@@ -96,6 +96,13 @@ export async function joinCircle(): Promise<void> {
   await db.update(users).set({ circle: true }).where(eq(users.id, me.id));
 }
 
+/** 미리보기용 구독 해지 (실서비스에서는 결제 쪽 해지 → 웹훅) */
+export async function leaveCircle(): Promise<void> {
+  const me = await currentUser();
+  const db = await getDb();
+  await db.update(users).set({ circle: false }).where(eq(users.id, me.id));
+}
+
 const attemptInput = z.object({
   challenge: z.string().refine((id) => !!challenges[id], "Unknown challenge"),
   note: z.string().trim().max(140),

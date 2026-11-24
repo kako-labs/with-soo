@@ -6,7 +6,7 @@
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import type { PreviewState, Submission } from "@/lib/types";
-import { addAttempt, castVote, joinCircle, loadState, sendReply, toggleLike } from "@/server/actions";
+import { addAttempt, castVote, joinCircle, leaveCircle, loadState, sendReply, toggleLike } from "@/server/actions";
 
 export const defaultPreviewState = (): PreviewState => ({
   circle: false,
@@ -27,6 +27,8 @@ interface PreviewContextValue {
   like: (postId: string) => Promise<boolean>;
   vote: (optionId: string) => Promise<boolean>;
   joinCircle: () => Promise<boolean>;
+  /** 미리보기용 구독 해지 */
+  leaveCircle: () => Promise<boolean>;
   /** 저장된 기록을 돌려준다. 실패하면 null */
   addSubmission: (input: NewSubmission) => Promise<Submission | null>;
   reply: (recordId: string, text: string) => Promise<boolean>;
@@ -91,6 +93,11 @@ export function PreviewStateProvider({ children }: { children: ReactNode }) {
     [optimistic],
   );
 
+  const leave = useCallback(
+    () => optimistic((prev) => ({ ...prev, circle: false }), () => leaveCircle()),
+    [optimistic],
+  );
+
   const addSubmission = useCallback(async (input: NewSubmission) => {
     try {
       const saved = await addAttempt(input);
@@ -112,8 +119,8 @@ export function PreviewStateProvider({ children }: { children: ReactNode }) {
   );
 
   const value = useMemo(
-    () => ({ state, hydrated, refresh, like, vote, joinCircle: join, addSubmission, reply }),
-    [state, hydrated, refresh, like, vote, join, addSubmission, reply],
+    () => ({ state, hydrated, refresh, like, vote, joinCircle: join, leaveCircle: leave, addSubmission, reply }),
+    [state, hydrated, refresh, like, vote, join, leave, addSubmission, reply],
   );
   return <PreviewContext.Provider value={value}>{children}</PreviewContext.Provider>;
 }
