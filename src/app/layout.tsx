@@ -7,7 +7,6 @@ import "@/styles/additions.css";
 import { IconSprite } from "@/components/ui/Icon";
 import { OverlayProvider } from "@/components/ui/Overlay";
 import { PreviewStateProvider } from "@/lib/preview-state";
-import { AppShell } from "@/components/shell/AppShell";
 
 export const metadata: Metadata = {
   title: { default: "with soo — A little more together", template: "%s — with soo" },
@@ -26,7 +25,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <IconSprite />
         <PreviewStateProvider>
           <OverlayProvider>
-            <AppShell>{children}</AppShell>
+            {children}
           </OverlayProvider>
         </PreviewStateProvider>
       </body>

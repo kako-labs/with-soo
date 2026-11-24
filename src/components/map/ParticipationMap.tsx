@@ -347,7 +347,6 @@ function MapContent({ embedded, root }: { embedded: boolean; root: ShadowRoot })
                       onClick={() => openMoment(m.key)}
                     >
                       <span className="node-photo">{m.e.image ? <img src={m.e.image} alt="" /> : PAPER_NODE}</span>
-                      {m.index > 0 ? <span className="attempt-number">{m.index + 1}</span> : null}
                       {m.reply ? (
                         <span className="soo-pin">
                           <img src="/assets/soo-story.jpg" alt="Soo left a sample reply" />

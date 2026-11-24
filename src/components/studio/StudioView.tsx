@@ -3,7 +3,6 @@
 // SOO 화면: 반응 요청 목록(DB의 모든 팬 + 가상 팬) → 팬의 처음/지금 사진 → 반응 쓰고 보내기.
 // (11/23 정리: 다음 영상 리뷰 초안·스토리보드·메모 내려받기는 뺐다)
 import { useEffect, useState } from "react";
-import { useRouter } from "next/navigation";
 import { Icon } from "@/components/ui/Icon";
 import { useOverlay } from "@/components/ui/Overlay";
 import { usePreview } from "@/lib/preview-state";
@@ -17,7 +16,6 @@ const SAMPLE_REPLY = "You came back and made this your own. I love seeing that l
 
 /* eslint-disable @next/next/no-img-element -- 시안과 같은 <img> */
 export function StudioView() {
-  const router = useRouter();
   const { reply } = usePreview();
   const [queue, setQueue] = useState<{ records: StudioRecord[]; replies: Record<string, string> } | null>(null);
 
@@ -69,7 +67,7 @@ export function StudioView() {
     <>
       <div className="studio-heading">
         <div>
-          <span className="eyebrow">CREATOR PREVIEW · DEMO</span>
+          <span className="eyebrow">SOO’S STUDIO</span>
           <h1>
             A little care.
             <br />
@@ -77,15 +75,6 @@ export function StudioView() {
           </h1>
           <p>See the person behind an attempt. Carry the moments forward.</p>
         </div>
-        <button
-          className="btn btn-secondary"
-          onClick={() => {
-            router.push("/");
-            window.scrollTo({ top: 0, behavior: "smooth" });
-          }}
-        >
-          Return to the fan experience
-        </button>
       </div>
       <div className="studio-replies">
           <aside className="reply-queue">

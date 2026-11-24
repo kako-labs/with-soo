@@ -75,7 +75,7 @@ export function TodayView() {
             <span className="sample-label">SAMPLE MOMENTS</span>
           </div>
           <div className="our-photo-grid">
-            {posts.slice(0, 3).map((p) => (
+            {posts.slice(0, 4).map((p) => (
               <button key={p.id} onClick={() => openPost(p.id)} aria-label={`Open ${p.name}’s sample version`}>
                 <img src={p.image} alt={p.title} />
                 <span>
@@ -84,22 +84,24 @@ export function TodayView() {
                 </span>
               </button>
             ))}
-            <button
-              className="your-place"
-              onClick={() => (own ? go("/me") : openChallenge("comfort"))}
-              aria-label={own ? "Open your local shared moment" : "Make your own version"}
-            >
-              {own ? (
-                <img src={own.image || "/assets/rice-1.jpg"} alt="Your locally shared preview" />
-              ) : (
-                <span className="place-flower">✳</span>
-              )}
-              <span>
-                <strong>{own ? "Your little moment" : "There’s a place for you."}</strong>
-                <small>{own ? "Shared in this browser’s preview" : "Your version belongs here."}</small>
-              </span>
-            </button>
           </div>
+          {/* 내 자리 — 다른 팬 사진과 섞이지 않게 따로 (11/24) */}
+          <button
+            className={`my-turn${own ? " done" : ""}`}
+            onClick={() => (own ? go("/me") : openCompose({ challengeId: "comfort" }))}
+          >
+            {own ? (
+              <img src={own.image || "/assets/rice-1.jpg"} alt="Your shared moment" />
+            ) : (
+              <span className="my-turn-avatar">O</span>
+            )}
+            <span className="my-turn-text">
+              <small>{own ? "YOU’RE AT THE TABLE" : "YOUR TURN"}</small>
+              <strong>{own ? "Your bowl is here, too." : "Add your version here."}</strong>
+            </span>
+            <span className="my-turn-action">{own ? "See it" : "+ Add photo"}
+            </span>
+          </button>
         </div>
         <div className="hero-invite">
           <div>

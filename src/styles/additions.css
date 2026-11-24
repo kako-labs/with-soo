@@ -2,3 +2,30 @@
 .shop-link{color:var(--purple);font-weight:600;text-decoration:underline;text-underline-offset:3px}
 .shop-disclosure{font-size:11px;color:#a18fae;line-height:1.6;margin:8px 0 0}
 .stamps{display:grid;grid-template-columns:auto repeat(3,minmax(0,170px));justify-content:start;gap:10px;align-items:center;margin:0 0 18px}.stamps-title{font-size:10px;letter-spacing:1.8px;color:#9d88b0;margin-right:6px}.stamp{display:flex;flex-direction:column;align-items:center;gap:6px;padding:10px 6px;border-radius:14px;border:1.5px dashed #d5c8e3;color:#a99bb3;font-size:11px;line-height:1.35;text-align:center;background:#fff;min-width:0}.stamp img{width:44px;height:44px;border-radius:50%;object-fit:cover;filter:grayscale(1);opacity:.45}.stamp.earned{border-style:solid;border-color:#b9a2d2;color:#6f5a83;background:#f6f1fb}.stamp.earned img{filter:none;opacity:1;box-shadow:0 0 0 2px #fff,0 0 0 3.5px #b9a2d2}.stamp small{display:block;font-size:10px;color:#a18fae;margin-top:2px}@media (max-width:700px){.stamps{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.stamps-title{grid-column:1/-1}}
+
+/* Today: 내 자리 — 다른 팬 사진 묶음과 구분되는 줄 (11/24) */
+.our-photo-grid>button{min-height:104px}
+.my-turn{margin-top:14px;width:100%;display:flex;align-items:center;gap:12px;padding:10px 12px;border-radius:13px;background:#fff;border:1.5px solid #cdb8e6;box-shadow:0 6px 18px #6a579b14;text-align:left;cursor:pointer;color:var(--ink)}
+.my-turn:hover{border-color:var(--purple)}
+.my-turn>img{width:46px;height:46px;border-radius:10px;object-fit:cover;flex-shrink:0}
+.my-turn-avatar{width:46px;height:46px;border-radius:50%;flex-shrink:0;display:grid;place-items:center;background:#efe9f7;color:var(--purple);font-weight:600;border:1.5px dashed #b69bc9}
+.my-turn-text{flex:1;min-width:0}
+.my-turn-text small{display:block;font-size:9.5px;letter-spacing:1.2px;font-weight:700;color:#9a7fb6}
+.my-turn-text strong{display:block;font-size:14px;font-weight:500;margin-top:2px}
+.my-turn-action{flex-shrink:0;font-size:12px;font-weight:600;color:#fff;background:var(--purple);padding:8px 12px;border-radius:9px}
+.my-turn.done .my-turn-action{background:#efe9f7;color:var(--purple)}
+
+/* 팬 앱 ↔ SOO 화면 전환 링크 (데모용) */
+.studio-switch{margin-left:auto;font-size:12px;color:#8a76a3;text-decoration:underline;text-underline-offset:3px}
+/* SOO 화면 */
+.studio-app .sidebar{background:#2f2838;border-right-color:#2f2838}
+.studio-app .sidebar .brand,.studio-app .sidebar .side-caption{color:#f1ebf8}
+.studio-app .sidebar .side-caption{opacity:.7}
+.studio-app .primary-nav a{color:#cfc4dc}
+.studio-app .primary-nav a.active{background:#463c52;color:#fff}
+.studio-app .sidebar-bottom{border-top-color:#463c52}
+.studio-app .profile strong{color:#fff}
+.studio-app .profile small{color:#b9adc7}
+.studio-avatar{width:36px;height:36px;border-radius:50%;flex-shrink:0}
+.studio-badge{font-size:11px;font-weight:700;letter-spacing:1px;color:#fff;background:#2f2838;padding:6px 11px;border-radius:99px}
+.studio-app .mobile-brand span{display:inline}

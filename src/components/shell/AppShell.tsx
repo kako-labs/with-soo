@@ -2,6 +2,7 @@
 
 // 사이드바 · 상단바 · 아래 탭바 · 푸터. class 이름은 시안과 같다.
 // (11/23 정리: 검색·설정·소개·사이드바 문구는 뺐다. 알림은 SOO 반응만)
+// 팬(구독자) 앱 전용. SOO 화면은 StudioShell (11/24: 두 화면을 분리)
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, type ReactNode } from "react";
@@ -82,10 +83,6 @@ export function AppShell({ children }: { children: ReactNode }) {
             {ROUTES[current].breadcrumb}
           </div>
           <div className="topbar-actions">
-            <Link className="studio-entry" href="/studio">
-              <Icon name="camera" />
-              Creator preview
-            </Link>
             <button className="icon-button notification-button" onClick={openNotifications} aria-label="Open notifications">
               <Icon name="bell" />
               {hasNote ? <span className="notification-dot" /> : null}
@@ -106,6 +103,10 @@ export function AppShell({ children }: { children: ReactNode }) {
             Made of small, shared moments.
           </span>
           <span>Independent concept · Sample community &amp; reactions</span>
+          {/* 데모에서 SOO 화면으로 넘어가는 입구 (실서비스에서는 SOO 계정으로 로그인) */}
+          <Link className="studio-switch" href="/studio">
+            Soo’s studio (demo) →
+          </Link>
         </footer>
       </div>
 
