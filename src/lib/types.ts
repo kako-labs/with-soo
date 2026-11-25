@@ -55,6 +55,8 @@ export interface CommunityPost {
   note: string;
   /** 각자 바꾼 점 한마디 (예: "Noodles instead") — Today 콜라주에 표시 */
   twist?: string;
+  /** 며칠 전에 올렸는지 (예시 값) */
+  daysAgo?: number;
   /** SOO가 골라 반응한 결과면 그 한마디 */
   sooPick?: string;
 }
@@ -105,4 +107,26 @@ export interface PreviewState {
   submissions: Submission[];
   /** SOO 반응. 키는 "local:<내 기록 id>" 또는 가상 팬 기록 id */
   creatorReplies: Record<string, string>;
+}
+
+/** Circle 라운지 메시지 (화면용) */
+export interface ChatMessage {
+  id: string;
+  author: string;
+  initial: string;
+  color: "pink" | "sage" | "lilac" | "olive";
+  /** 내가 쓴 것 */
+  mine: boolean;
+  /** Circle 회원 */
+  circle: boolean;
+  text: string;
+  image: string;
+  /** SOO가 쓴 글 */
+  soo?: boolean;
+  /** 받은 하트 수 */
+  hearts?: number;
+  /** 사진이 어느 도전인지 */
+  tag?: string;
+  /** 쓴 시각(ms) */
+  createdAt: number;
 }

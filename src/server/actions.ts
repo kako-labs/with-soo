@@ -10,9 +10,10 @@ import { currentUser, requireCreator } from "@/server/auth";
 import { challenges } from "@/lib/mock/challenges";
 import { studioSamples } from "@/lib/mock/community";
 import { voteOptions } from "@/lib/mock/circle";
-import type { PreviewState, StudioRecord, Submission } from "@/lib/types";
+import { channels, sampleMessages } from "@/lib/mock/chat";
+import type { ChatMessage, PreviewState, StudioRecord, Submission } from "@/lib/types";
 
-const { users, attempts, reactions, likes, votes } = schema;
+const { users, attempts, reactions, likes, votes, messages } = schema;
 
 type AttemptRow = typeof attempts.$inferSelect;
 
@@ -207,4 +208,103 @@ export async function sendReply(recordId: string, text: string): Promise<void> {
     .insert(reactions)
     .values({ attemptId, creatorId: creator.id, text: body })
     .onConflictDoUpdate({ target: reactions.attemptId, set: { text: body, createdAt: new Date() } });
+}
+
+const channelId = z.string().refine((id) => channels.some((c) => c.id === id), "Unknown channel");
+
+/** 라운지는 Circle 회원만 (11/25). 아니면 막는다 */
+async function requireMember() {
+  const me = await currentUser();
+  const db = await getDb();
+  const [user] = await db.select().from(users).where(eq(users.id, me.id));
+  if (!user?.circle) throw new Error("Circle members only");
+  return { me, db, user };
+}
+
+/** Circle 라운지: 방 하나의 대화 (예시 대화 + DB 메시지, 오래된 것부터) */
+export async function loadChannel(channel: string): Promise<ChatMessage[]> {
+  const id = channelId.parse(channel);
+  const { me, db } = await requireMember();
+  const rows = await db
+    .select({ m: messages, name: users.name, circle: users.circle })
+    .from(messages)
+    .innerJoin(users, eq(users.id, messages.userId))
+    .where(eq(messages.challengeId, id))
+    .orderBy(desc(messages.createdAt))
+    .limit(100);
+  // 사진을 붙인 메시지는 그 사진이 어느 도전 기록인지 찾아 표시한다
+  const imgs = [...new Set(rows.map((r) => r.m.imageUrl).filter(Boolean))];
+  const tagged = imgs.length
+    ? await db.select({ img: attempts.imageUrl, ch: attempts.challengeId }).from(attempts).where(inArray(attempts.imageUrl, imgs))
+    : [];
+  const now = Date.now();
+  const samples: ChatMessage[] = sampleMessages.map((m) => ({
+    id: "sample-" + m.id,
+    author: m.author,
+    initial: m.initial,
+    color: m.color,
+    mine: false,
+    circle: true,
+    soo: !!m.soo,
+    hearts: m.hearts ?? 0,
+    tag: m.tag,
+    text: m.text,
+    image: m.image ?? "",
+    createdAt: now - m.ago * 60_000,
+  }));
+  const real: ChatMessage[] = rows.map(({ m, name, circle }) => ({
+    id: m.id,
+    author: name,
+    initial: name.slice(0, 1).toUpperCase(),
+    color: "olive",
+    mine: m.userId === me.id,
+    circle,
+    tag: tagged.find((t) => t.img === m.imageUrl)?.ch,
+    text: m.text,
+    image: m.imageUrl,
+    createdAt: m.createdAt.getTime(),
+  }));
+  return [...samples, ...real].sort((a, b) => a.createdAt - b.createdAt);
+}
+
+const messageInput = z.object({
+  channel: channelId,
+  text: z.string().trim().min(1).max(500),
+  /** 내 기록 사진을 같이 보낼 때 (내 기록에 있는 사진만) */
+  image: z.string().max(200).optional(),
+});
+
+/** Circle 라운지에 쓰기. Circle 회원만 */
+export async function sendMessage(input: z.input<typeof messageInput>): Promise<ChatMessage> {
+  const data = messageInput.parse(input);
+  const { me, db, user } = await requireMember();
+  let image = "";
+  let tag: string | undefined;
+  if (data.image) {
+    const [own] = await db
+      .select({ id: attempts.id, ch: attempts.challengeId })
+      .from(attempts)
+      .where(and(eq(attempts.userId, me.id), eq(attempts.imageUrl, data.image)))
+      .limit(1);
+    if (own) {
+      image = data.image;
+      tag = own.ch;
+    }
+  }
+  const [row] = await db
+    .insert(messages)
+    .values({ id: randomUUID(), challengeId: data.channel, userId: me.id, text: data.text, imageUrl: image })
+    .returning();
+  return {
+    id: row.id,
+    author: user.name,
+    initial: user.name.slice(0, 1).toUpperCase(),
+    color: "olive",
+    mine: true,
+    circle: user.circle,
+    tag,
+    text: row.text,
+    image: row.imageUrl,
+    createdAt: row.createdAt.getTime(),
+  };
 }

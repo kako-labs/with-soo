@@ -19,7 +19,7 @@ function PostBody({ p }: { p: CommunityPost }) {
       <div>
         <div className="dialog-eyebrow">SAMPLE STORY</div>
         <h3 style={{ fontSize: 27 }}>{p.title}</h3>
-        <p>{p.note}</p>
+        {p.note !== p.title ? <p>{p.note}</p> : null}
         <div className="moment-author">
           <span className={`avatar ${p.color}`}>{p.initial}</span>
           <strong>{p.name}</strong>

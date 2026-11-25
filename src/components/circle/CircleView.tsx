@@ -1,71 +1,55 @@
 "use client";
 
-// 구독(Circle). 11/24: 일반 앱 카드 대신 "원"이 주인공인 화면.
-// 가운데 SOO, 둘레 궤도에 팬들 사진이 천천히 돈다.
-//   구독 전 = 원 + 가입 / 구독 후 = 궤도 안의 나 + SOO 둘레 고리(남은 답장) + 요청 원 + 투표 원
-import type { CSSProperties } from "react";
+// 구독(Circle).
+// 11/25 v3: 궤도 원 대신 "회원 카드 + SOO가 쓴 note 한 장"이 주인공 (사용자: "이것도 사실 별로야").
+//   레퍼런스: 멤버십 카드 디자인(카드 한 장이 소속감을 준다) + 손편지처럼 겹친 note.
+//   구독 전 = 이름이 비어 있는 카드 + 가입 / 구독 후 = 내 이름이 찍힌 카드 + 최근 note + 숫자 3개
 import { Icon } from "@/components/ui/Icon";
 import { usePreview } from "@/lib/preview-state";
 import { challenges } from "@/lib/mock/challenges";
-import { posts } from "@/lib/mock/community";
 import { voteOptions } from "@/lib/mock/circle";
+import { sampleMembers } from "@/lib/mock/chat";
 import { dayLabel, submittedAt } from "@/lib/records";
 import { useOpenCompose } from "@/components/compose/useOpenCompose";
 import { useOverlay } from "@/components/ui/Overlay";
 import { useOpenMembership } from "./useOpenMembership";
+import Link from "next/link";
 
 /* eslint-disable @next/next/no-img-element */
 
 const PRICE = "$3.99";
 
-// 궤도에 놓을 팬 사진 (중복 없는 사진만)
-const INNER = ["/assets/rice-2.jpg", "/assets/walk.jpg", "/assets/noodles.jpg"];
-const OUTER = ["/assets/meal-2.jpg", "/assets/table.jpg", "/assets/rice-1.jpg", "/assets/meal-1.jpg", "/assets/chicken.jpg"];
-
-function Orbit({ you, sent, replied }: { you?: string; sent?: number; replied?: number }) {
-  const inner = you ? [you, ...INNER.slice(1)] : INNER;
-  const place = (i: number, n: number, offset: number) => ({ "--a": `${(360 / n) * i + offset}deg` }) as CSSProperties;
+/** 회원 카드 + 뒤에 겹친 SOO의 note */
+function MemberCard({ name, since, note, empty }: { name?: string; since?: string; note?: string; empty?: boolean }) {
   return (
-    <div className="co-orbit" aria-hidden="true">
-      <span className="co-glow g1" />
-      <span className="co-glow g2" />
-      <span className="co-ring r1" />
-      <span className="co-ring r2" />
-      <span className="co-ring r3" />
-      <div className="co-track outer">
-        {OUTER.map((src, i) => (
-          <span key={src} className="co-sat sm" style={place(i, OUTER.length, 18)}>
-            <img src={src} alt="" />
-          </span>
-        ))}
+    <div className={`mc-visual ${empty ? "empty" : ""}`} aria-hidden="true">
+      <div className="mc-note">
+        <small>A NOTE FROM SOO</small>
+        <p>{note ? `“${note}”` : "“When a moment speaks to me, I write back. It might be yours.”"}</p>
+        <span>— Soo</span>
       </div>
-      <div className="co-track inner">
-        {inner.map((src, i) => (
-          <span key={src + i} className={`co-sat ${you && i === 0 ? "you" : ""}`} style={place(i, inner.length, -30)}>
-            <img src={src} alt="" />
-            {you && i === 0 ? <b>You</b> : null}
+      <div className="mc-card">
+        <div className="mc-card-top">
+          <span className="mc-logo">
+            with <b>soo</b>.
           </span>
-        ))}
+          <span className="mc-tier">CIRCLE</span>
+        </div>
+        <img className="mc-face" src="/assets/soo-story.jpg" alt="" />
+        <div className="mc-card-name">{name ?? "Your name"}</div>
+        <div className="mc-card-row">
+          <span>
+            <small>MEMBER SINCE</small>
+            {since ?? "—"}
+          </span>
+          <span>
+            <small>NO.</small>
+            {empty ? "0129" : "0128"}
+          </span>
+        </div>
+        <i className="mc-sheen" />
       </div>
-      {typeof sent === "number" ? <RepliedRing sent={sent} replied={replied ?? 0} /> : null}
-      <span className="co-center">
-        <img src="/assets/soo-story.jpg" alt="" />
-      </span>
     </div>
-  );
-}
-
-/** SOO 둘레의 고리: 보낸 사진 중 SOO가 답장한 만큼 빛난다 (횟수 제한 없음, 11/24) */
-function RepliedRing({ sent, replied }: { sent: number; replied: number }) {
-  const r = 46, c = 2 * Math.PI * r;
-  const part = sent ? (replied / sent) * c : 0;
-  return (
-    <svg className="co-allow" viewBox="0 0 100 100">
-      <circle cx="50" cy="50" r={r} className="off" />
-      {part > 0 ? (
-        <circle cx="50" cy="50" r={r} className="on" strokeDasharray={`${part} ${c - part}`} strokeDashoffset={c / 4} />
-      ) : null}
-    </svg>
   );
 }
 
@@ -78,46 +62,36 @@ function JoinCircle() {
   const openMembership = useOpenMembership();
   return (
     <div className="co">
-      <section className="co-stage">
-        <Orbit />
-        <div className="co-copy">
+      <section className="mc-stage">
+        <MemberCard empty />
+        <div className="mc-copy">
           <span className="co-eyebrow">SOO’S CIRCLE</span>
           <h1>
-            Step inside
+            A little closer
             <br />
-            <em>Soo’s Circle.</em>
+            <em>to Soo.</em>
           </h1>
-          <p>Send what you tried straight to Soo, as often as you like. She writes back when a moment speaks to her. And you help choose what we all try next.</p>
-          <button className="co-join" onClick={() => openMembership()}>
-            Join for {PRICE} <span>/ month</span>
-          </button>
-          <small>Sample pricing · no payment in this preview</small>
+          <p>Send what you tried straight to Soo, as often as you like. She writes back when a moment speaks to her. Talk it through with other members in the lounge, and help choose what we all try next.</p>
+          <div className="co-actions">
+            <button className="co-join" onClick={() => openMembership()}>
+              Join for {PRICE} <span>/ month</span>
+            </button>
+          </div>
+          <small className="mc-fine">Sample pricing · no payment in this preview</small>
         </div>
       </section>
 
-      <section className="co-perks">
-        <div className="co-bubble">
-          <Icon name="heart" />
-          <strong>A direct line to Soo</strong>
-          <span>Send your photos straight to Soo, as many as you like. She sends a note to the ones that speak to her.</span>
-        </div>
-        <div className="co-bubble alt">
-          <Icon name="people" />
-          <strong>Your say in what’s next</strong>
-          <span>Vote on the next little thing we all try</span>
-        </div>
-      </section>
-
-      <section className="co-path">
+      <section className="mc-perks">
         {[
-          ["Share a photo", "Try today’s challenge your way"],
-          ["Send it to Soo", "Tick “send to Soo” when you share"],
-          ["Maybe a note back", "When it speaks to her · on your story and in 🔔"],
-        ].map(([t, s], i) => (
-          <div key={t} className="co-step">
-            <span>{i + 1}</span>
+          ["heart", "A direct line to Soo", "Send your photos straight to Soo, as many as you like. She sends a note to the ones that speak to her."],
+          ["message", "The Circle lounge", "A members-only room. Soo opens each conversation with a question."],
+          ["people", "Your say in what’s next", "Vote on the next little thing we all try."],
+        ].map(([icon, t, s], i) => (
+          <div key={t} className="mc-perk">
+            <span className="mc-perk-n">0{i + 1}</span>
+            <Icon name={icon as "heart"} />
             <strong>{t}</strong>
-            <small>{s}</small>
+            <p>{s}</p>
           </div>
         ))}
       </section>
@@ -130,32 +104,62 @@ function MyCircle() {
   const openCompose = useOpenCompose();
   const { toast } = useOverlay();
   const requests = state.submissions.filter((s) => s.request).sort((a, b) => submittedAt(b) - submittedAt(a));
-  const mine = state.submissions[0];
-  const repliedCount = requests.filter((s) => state.creatorReplies?.["local:" + s.id]).length;
+  const replied = requests.filter((s) => state.creatorReplies?.["local:" + s.id]);
+  const latestNote = replied[0] ? state.creatorReplies["local:" + replied[0].id] : undefined;
+  const first = [...state.submissions].sort((a, b) => submittedAt(a) - submittedAt(b))[0];
+  const since =
+    hydrated && first ? new Date(submittedAt(first)).toLocaleDateString("en-US", { month: "short", year: "numeric" }).toUpperCase() : "";
   const renews = hydrated
     ? new Date(new Date().getFullYear(), new Date().getMonth() + 1, 1).toLocaleDateString("en-US", { month: "short", day: "numeric" })
     : "";
+  const here = sampleMembers.filter((m) => m.online);
 
   return (
     <div className="co">
-      <section className="co-stage member">
-        <Orbit you={mine?.image || posts[0].image} sent={requests.length} replied={repliedCount} />
-        <div className="co-copy">
+      <section className="mc-stage member">
+        <MemberCard name="Olivia" since={since} note={latestNote} />
+        <div className="mc-copy">
           <span className="co-eyebrow">YOU’RE IN SOO’S CIRCLE</span>
           <h1>
-            <em>{requests.length}</em> sent to Soo
+            Welcome back,
             <br />
-            <em>{repliedCount}</em> {repliedCount === 1 ? "note" : "notes"} back
+            <em>Olivia.</em>
           </h1>
-          <p>
-            Send as many as you like. Soo replies to the moments that speak to her, so not every photo gets a note, and that’s okay.
-          </p>
-          <button className="co-join" onClick={() => openCompose({})}>
-            <Icon name="camera" /> Share & send to Soo
-          </button>
-          <small>
-            {PRICE} / month{renews ? ` · renews ${renews}` : ""} · sample, no payment
-          </small>
+          <div className="mc-stats">
+            <div>
+              <strong>{requests.length}</strong>
+              <small>sent to Soo</small>
+            </div>
+            <div>
+              <strong>{replied.length}</strong>
+              <small>{replied.length === 1 ? "note back" : "notes back"}</small>
+            </div>
+            <div>
+              <strong>{renews || "—"}</strong>
+              <small>renews · {PRICE}</small>
+            </div>
+          </div>
+          <p>Send as many as you like. Soo writes back to the moments that speak to her, so not every photo gets a note, and that’s okay.</p>
+          <div className="co-actions">
+            <button className="co-join" onClick={() => openCompose({})}>
+              <Icon name="camera" /> Share & send to Soo
+            </button>
+            <Link className="mc-lounge" href="/lounge">
+              <span className="mc-lounge-faces">
+                {here.slice(0, 3).map((m) => (
+                  <span key={m.name} className={`avatar ${m.color}`}>
+                    {m.initial}
+                  </span>
+                ))}
+              </span>
+              <span>
+                <strong>The lounge</strong>
+                <small>{here.length} here now</small>
+              </span>
+              <span className="mc-arrow">→</span>
+            </Link>
+          </div>
+          <small className="mc-fine">Sample membership · no payment in this preview</small>
         </div>
       </section>
 
@@ -172,7 +176,9 @@ function MyCircle() {
                     <img src={s.image || c?.cover} alt="" />
                     {reply ? <img className="co-req-soo" src="/assets/soo-story.jpg" alt="Note from Soo" /> : null}
                   </span>
-                  <small>{dayLabel(submittedAt(s))} · {c?.short ?? s.title}</small>
+                  <small>
+                    {dayLabel(submittedAt(s))} · {c?.short ?? s.title}
+                  </small>
                   {reply ? <p>“{reply}”</p> : <p className="wait">With Soo</p>}
                 </article>
               );

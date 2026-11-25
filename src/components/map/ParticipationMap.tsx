@@ -373,9 +373,6 @@ function MapContent({ embedded, root }: { embedded: boolean; root: ShadowRoot })
           <div className="map-legend">
             <div>
               <span>
-                <i className="legend-photo" />A moment
-              </span>
-              <span>
                 <i className="legend-line" />
                 Tried again
               </span>

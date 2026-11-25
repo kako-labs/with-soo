@@ -1,60 +1,75 @@
-/* ── Circle (11/24): 원이 주인공. 가운데 SOO, 궤도에 팬들 ─────────────── */
-.co{display:grid;gap:34px}
-.co-stage{position:relative;display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);align-items:center;gap:20px;min-height:620px;padding:30px 10px;border-radius:40px;background:radial-gradient(120% 120% at 25% 40%,#fbf8ff 0%,#f3ecfb 45%,#ece3f7 100%);overflow:hidden}
-.co-stage::before,.co-stage::after{content:"";position:absolute;border-radius:50%;pointer-events:none}
-.co-stage::before{width:900px;height:900px;left:-380px;top:-300px;border:1px solid #e2d6f0}
-.co-stage::after{width:1300px;height:1300px;left:-580px;top:-500px;border:1px solid #ebe2f5}
-.co-orbit{position:relative;width:min(540px,88%);aspect-ratio:1;justify-self:center;z-index:1;container-type:inline-size}
-.co-glow{position:absolute;border-radius:50%;filter:blur(40px)}
-.co-glow.g1{inset:18%;background:#d8c4f1;opacity:.75}
-.co-glow.g2{width:46%;height:46%;right:-4%;bottom:2%;background:#f6d9e4;opacity:.7}
-.co-ring{position:absolute;border-radius:50%;border:1.5px solid #ffffffcc;box-shadow:0 0 0 1px #d9c9ec inset}
-.co-ring.r1{inset:27%}
-.co-ring.r2{inset:12%;border-style:dashed;border-color:#c9b4e2;box-shadow:none}
-.co-ring.r3{inset:0;border-color:#e4d7f1;box-shadow:none}
-.co-track{position:absolute;inset:0;animation:co-spin 90s linear infinite}
-.co-track.inner{animation-duration:60s;animation-direction:reverse}
-/* 궤도 반지름은 원 크기에 비례: 바깥 50%, 안쪽 36.5% */
-.co-sat{position:absolute;left:50%;top:50%;width:15%;aspect-ratio:1;transform:translate(-50%,-50%) rotate(var(--a)) translateX(var(--r)) rotate(calc(-1 * var(--a)))}
-.co-track.inner .co-sat{--r:38cqw}
-.co-track.outer .co-sat{--r:50cqw}
-.co-sat.sm{width:10.5%}
-.co-sat img{width:100%;height:100%;border-radius:50%;object-fit:cover;border:4px solid #fff;box-shadow:0 10px 24px #4a336633;animation:co-spin 90s linear infinite reverse;display:block}
-.co-track.inner .co-sat img{animation-duration:60s;animation-direction:normal}
-.co-sat.you img{border-color:#8a6fc0;box-shadow:0 0 0 6px #8a6fc033,0 10px 28px #6a579b55}
-.co-sat.you b{position:absolute;left:50%;bottom:-12px;transform:translateX(-50%);font-size:10px;font-weight:700;letter-spacing:.6px;color:#fff;background:#6a579b;padding:3px 8px;border-radius:99px}
-.co-center{position:absolute;inset:34%;border-radius:50%;padding:6px;background:linear-gradient(140deg,#fff,#efe4fa);box-shadow:0 20px 50px #4a336640}
-.co-center img{width:100%;height:100%;border-radius:50%;object-fit:cover;object-position:30% 30%;display:block}
-.co-allow{position:absolute;left:29%;top:29%;width:42%;height:42%;overflow:visible}
-.co-allow circle{fill:none;stroke-width:3.2;stroke-linecap:round}
-.co-allow .on{stroke:#7a5fae;filter:drop-shadow(0 0 3px #a98bd8)}
-.co-allow .off{stroke:#d2c1e6;opacity:.9}
-@keyframes co-spin{to{transform:rotate(360deg)}}
-.co-copy{position:relative;z-index:2;padding:0 30px 0 0;max-width:440px}
+/* ── Circle v3 (11/25): 회원 카드 + SOO의 note. 레퍼런스: 멤버십 카드 디자인 ─────────── */
+.co{display:grid;gap:40px}
 .co-eyebrow{font-size:11px;letter-spacing:2.4px;font-weight:700;color:#9277b0}
-.co-copy h1{font-size:54px;line-height:1.02;letter-spacing:-1.8px;font-weight:500;margin:14px 0 18px;color:#2f2440}
-.co-copy h1 em{font-family:'DM Serif Display',serif;font-weight:400;font-style:italic;color:#6a579b}
-.co-copy p{font-size:16px;line-height:1.75;color:#6f6380;margin:0 0 26px}
-.co-join{display:inline-flex;align-items:center;gap:8px;border:0;cursor:pointer;font:inherit;font-size:16px;font-weight:600;color:#fff;padding:16px 28px;border-radius:999px;background:linear-gradient(135deg,#6a579b,#9475c9);box-shadow:0 14px 30px #6a579b40,inset 0 1px 0 #ffffff40}
-.co-join span{font-weight:400;opacity:.8}
-.co-join:disabled{opacity:.5;cursor:default}
+.co-join{display:inline-flex;align-items:center;gap:8px;border:0;cursor:pointer;font:inherit;font-size:16px;font-weight:600;color:#fff;padding:16px 28px;border-radius:999px;background:#2b2236;box-shadow:0 14px 30px #2b223633}
+.co-join span{font-weight:400;opacity:.75}
 .co-join .icon{width:18px;height:18px}
-.co-copy small{display:block;margin-top:14px;font-size:12px;color:#a595b6}
-/* 혜택 = 원 두 개가 겹친 모양 */
-.co-perks{display:flex;justify-content:center;align-items:center;padding:10px 0}
-.co-bubble{width:300px;height:300px;border-radius:50%;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:46px;gap:8px;background:radial-gradient(circle at 35% 30%,#ffffff,#f1e8fb);border:1px solid #e6d9f3;box-shadow:0 20px 50px #4a336614;position:relative}
-.co-bubble.alt{margin-left:-22px;background:radial-gradient(circle at 35% 30%,#fff,#fbe9f0);border-color:#f1dbe5}
-.co-bubble .icon{width:26px;height:26px;color:#7a5fae}
-.co-bubble strong{font-size:19px;font-weight:500;letter-spacing:-.3px}
-.co-bubble span{font-size:13.5px;line-height:1.55;color:#81738f}
-/* 이용 순서 = 원 세 개를 잇는 선 */
-.co-path{position:relative;display:grid;grid-template-columns:repeat(3,1fr);gap:20px;max-width:860px;margin:0 auto;width:100%}
-.co-path::before{content:"";position:absolute;left:16%;right:16%;top:27px;border-top:2px dashed #d3c2e6}
-.co-step{position:relative;display:flex;flex-direction:column;align-items:center;text-align:center;gap:6px}
-.co-step span{width:56px;height:56px;border-radius:50%;display:grid;place-items:center;font-size:18px;font-weight:700;color:#fff;background:linear-gradient(135deg,#6a579b,#9475c9);box-shadow:0 0 0 8px #f6f4f9,0 10px 24px #6a579b33;margin-bottom:8px}
-.co-step strong{font-size:15px;font-weight:600}
-.co-step small{font-size:13px;color:#8f81a0}
-/* 구독 후: 요청 = 원. 기다리는 중은 점선 고리, 답장 온 것은 꽉 찬 고리 */
+.co-actions{display:flex;flex-wrap:wrap;gap:12px;align-items:center}
+
+/* 무대 */
+.mc-stage{position:relative;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:center;gap:30px;padding:56px 56px 56px 30px;border-radius:36px;overflow:hidden;background:radial-gradient(70% 90% at 22% 50%,#e9ddf7 0%,#0000 70%),radial-gradient(60% 70% at 100% 100%,#f8e6e9 0%,#0000 60%),#f7f3ef}
+.mc-stage::before{content:"";position:absolute;inset:0;background-image:radial-gradient(#2b22360a 1px,transparent 1px);background-size:18px 18px;mask-image:linear-gradient(90deg,#000 0%,#0000 60%);pointer-events:none}
+.mc-copy{position:relative;z-index:1;max-width:470px}
+.mc-copy h1{font-size:58px;line-height:1;letter-spacing:-2px;font-weight:500;margin:14px 0 24px;color:#2b2236}
+.mc-copy h1 em{font-family:'DM Serif Display',serif;font-weight:400;color:#6a579b;letter-spacing:-1px}
+.mc-copy p{font-size:15.5px;line-height:1.75;color:#6f6380;margin:0 0 26px}
+.mc-fine{display:block;margin-top:16px;font-size:12px;color:#ab9eb8}
+
+/* 카드 + note */
+.mc-visual{position:relative;height:420px;perspective:1200px}
+.mc-card{position:absolute;left:8%;top:50%;width:min(400px,78%);aspect-ratio:1.586;border-radius:24px;padding:24px 26px;color:#fff;overflow:hidden;transform:translateY(-58%) rotate(-7deg) rotateY(8deg);transform-style:preserve-3d;background:radial-gradient(120% 140% at 100% 0%,#c9a6e6 0%,#0000 45%),radial-gradient(90% 120% at 0% 100%,#e8a2bf55 0%,#0000 55%),linear-gradient(140deg,#2b2140 0%,#4a3870 52%,#7b5fae 100%);box-shadow:0 40px 70px -20px #2b214099,0 18px 30px -18px #2b2140aa,inset 0 1px 0 #ffffff40;transition:transform .5s cubic-bezier(.2,.7,.2,1);z-index:2}
+.mc-visual:hover .mc-card{transform:translateY(-60%) rotate(-4deg) rotateY(0deg)}
+.mc-card::before{content:"";position:absolute;inset:0;border-radius:inherit;border:1px solid #ffffff30;pointer-events:none}
+.mc-card::after{content:"";position:absolute;right:-60px;bottom:-90px;width:260px;height:260px;border-radius:50%;border:1px solid #ffffff1f;box-shadow:0 0 0 26px #ffffff08,0 0 0 52px #ffffff06;pointer-events:none}
+.mc-card-top{display:flex;justify-content:space-between;align-items:center}
+.mc-logo{font-size:21px;letter-spacing:-1px}
+.mc-logo b{font-weight:700}
+.mc-tier{font-size:10px;letter-spacing:3px;font-weight:700;padding:5px 10px;border-radius:99px;background:#ffffff1f;border:1px solid #ffffff33}
+.mc-face{position:absolute;right:24px;top:50%;width:25%;aspect-ratio:1;border-radius:50%;object-fit:cover;object-position:30% 28%;transform:translateY(-44%);box-shadow:0 0 0 3px #ffffff59,0 10px 24px #0004;filter:saturate(.9)}
+.mc-card-name{position:absolute;left:26px;bottom:66px;font-size:26px;letter-spacing:2px;font-weight:500;text-transform:uppercase}
+.mc-card-row{position:absolute;left:26px;right:26px;bottom:20px;display:flex;gap:34px;font-size:13px;letter-spacing:1.2px;font-weight:600}
+.mc-card-row small{display:block;font-size:8.5px;letter-spacing:1.6px;opacity:.65;margin-bottom:3px;font-weight:700}
+.mc-sheen{position:absolute;inset:-40%;background:linear-gradient(115deg,#0000 40%,#ffffff26 48%,#ffffff0d 52%,#0000 60%);animation:mc-sheen 6s ease-in-out infinite;pointer-events:none}
+@keyframes mc-sheen{0%,100%{transform:translateX(-30%)}50%{transform:translateX(30%)}}
+.mc-note{position:absolute;right:2%;bottom:4%;width:min(300px,58%);padding:22px 22px 18px;border-radius:18px;background:#fffaf2;border:1px solid #efe2cf;box-shadow:0 24px 50px -16px #6b4c2a40;transform:rotate(5deg);z-index:3}
+.mc-note small{font-size:9.5px;letter-spacing:1.8px;font-weight:700;color:#b49674}
+.mc-note p{margin:8px 0 10px;font-family:'DM Serif Display',serif;font-size:19px;line-height:1.4;color:#4a3a2c}
+.mc-note span{display:block;text-align:right;font-family:'DM Serif Display',serif;font-style:italic;font-size:16px;color:#a2856b}
+.mc-note::before{content:"";position:absolute;top:-9px;left:50%;width:64px;height:20px;transform:translateX(-50%) rotate(-3deg);background:#e9dcf5cc;border-radius:2px}
+/* 구독 전: 이름 없는 카드는 반투명, note는 흐리게 */
+.mc-visual.empty .mc-card{background:linear-gradient(140deg,#ffffff8c,#f3eafbcc);color:#5b4a78;border:1.5px dashed #b9a2d6;box-shadow:0 30px 60px -24px #4a336655;backdrop-filter:blur(6px)}
+.mc-visual.empty .mc-tier{background:#6a579b14;border-color:#6a579b33}
+.mc-visual.empty .mc-card-name{color:#a594bd;letter-spacing:1.4px}
+.mc-visual.empty .mc-card::after{border-color:#6a579b1a;box-shadow:0 0 0 26px #6a579b08,0 0 0 52px #6a579b05}
+.mc-visual.empty .mc-face{box-shadow:0 0 0 3px #fff,0 10px 24px #4a336633}
+.mc-visual.empty .mc-note{opacity:.92}
+
+/* 숫자 3개 */
+.mc-stats{display:flex;gap:0;margin:0 0 22px;padding:16px 0;border-top:1px solid #e6dcee;border-bottom:1px solid #e6dcee}
+.mc-stats>div{flex:1;padding:0 18px;border-left:1px solid #e6dcee}
+.mc-stats>div:first-child{padding-left:0;border-left:0}
+.mc-stats strong{display:block;font-family:'DM Serif Display',serif;font-weight:400;font-size:34px;line-height:1.1;color:#2b2236}
+.mc-stats small{display:block;font-size:12px;color:#9486a3;margin-top:2px}
+
+/* 라운지 바로가기 */
+.mc-lounge{display:inline-flex;align-items:center;gap:12px;padding:8px 18px 8px 10px;border-radius:999px;background:#fff;border:1px solid #e6dcee;box-shadow:0 8px 20px #3b285512;transition:box-shadow .2s,transform .2s}
+.mc-lounge:hover{transform:translateY(-1px);box-shadow:0 12px 26px #3b28551f}
+.mc-lounge-faces{display:flex}
+.mc-lounge-faces .avatar{width:30px;height:30px;font-size:11px;border:2px solid #fff;margin-left:-8px}
+.mc-lounge-faces .avatar:first-child{margin-left:0}
+.mc-lounge strong{display:block;font-size:14px;color:#2b2236}
+.mc-lounge small{display:flex;align-items:center;gap:5px;font-size:11.5px;color:#5c9f7e}
+.mc-arrow{color:#8a6fc0;font-size:16px;margin-left:4px}
+
+/* 구독 전 혜택 */
+.mc-perks{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
+.mc-perk{position:relative;padding:28px 26px 26px;border-radius:26px;background:#fff;border:1px solid var(--line);overflow:hidden}
+.mc-perk .icon{width:24px;height:24px;color:#7a5fae;margin-bottom:18px}
+.mc-perk strong{display:block;font-size:18px;font-weight:500;letter-spacing:-.3px;margin-bottom:8px}
+.mc-perk p{margin:0;font-size:13.5px;line-height:1.65;color:#81738f}
+.mc-perk-n{position:absolute;right:20px;top:14px;font-family:'DM Serif Display',serif;font-size:44px;color:#efe8f6}
+
+/* 구독 후: 보낸 사진 · 투표 (그대로) */
 .co h2{font-size:20px;font-weight:500;letter-spacing:-.3px;margin:0 0 18px;text-align:center}
 .co-req-row{display:flex;flex-wrap:wrap;justify-content:center;gap:28px}
 .co-req{width:220px;display:flex;flex-direction:column;align-items:center;text-align:center;gap:10px}
@@ -67,7 +82,6 @@
 .co-req p{margin:0;font-family:'DM Serif Display',serif;font-size:16px;line-height:1.45;color:#6d4f8d}
 .co-req p.wait{font-family:inherit;font-size:13px;color:#a796b8}
 .co-empty{text-align:center;color:#9586a5;font-size:14px;margin:0}
-/* 투표 = 큰 원 두 개 */
 .co-vote-row{display:flex;justify-content:center;gap:34px;flex-wrap:wrap}
 .co-vote-opt{display:flex;flex-direction:column;align-items:center;gap:12px;background:none;border:0;cursor:pointer;font:inherit;color:var(--ink)}
 .co-vote-opt img{width:180px;height:180px;border-radius:50%;object-fit:cover;border:6px solid #fff;box-shadow:0 14px 34px #4a33662b;transition:transform .2s,box-shadow .2s}
@@ -76,6 +90,7 @@
 .co-vote-opt span{font-size:15px;font-weight:500}
 .co-vote-opt.picked span{color:var(--purple);font-weight:700}
 .co-leave{justify-self:center;font-size:12px;color:#a596b4;text-decoration:underline;text-underline-offset:3px;background:none;border:0;cursor:pointer;padding:4px 0}
-@media(max-width:1100px){.co-stage{grid-template-columns:1fr;padding:40px 20px 34px;min-height:0;gap:10px}.co-copy{padding:0;max-width:520px;justify-self:center;text-align:center}.co-copy h1{font-size:44px}}
-@media(max-width:760px){.co{gap:26px}.co-stage{border-radius:28px;padding:26px 14px 28px}.co-orbit{width:80vw}.co-copy h1{font-size:36px}.co-perks{flex-direction:column}.co-bubble{width:250px;height:250px;padding:32px}.co-bubble.alt{margin:-36px 0 0}.co-path{grid-template-columns:1fr;gap:18px}.co-path::before{display:none}.co-vote-opt img{width:130px;height:130px}.co-req{width:150px}.co-req-photo{width:110px;height:110px}}
-@media(prefers-reduced-motion:reduce){.co-track,.co-sat img{animation:none!important}}
+
+@media(max-width:1100px){.mc-stage{grid-template-columns:1fr;padding:30px 28px 40px;gap:0}.mc-visual{height:380px;max-width:560px;width:100%;justify-self:center}.mc-copy{justify-self:center;text-align:center}.mc-copy h1{font-size:46px}.co-actions{justify-content:center}.mc-stats{text-align:left}}
+@media(max-width:760px){.co{gap:28px}.mc-stage{border-radius:28px;padding:14px 16px 30px}.mc-visual{height:300px}.mc-card{left:2%;width:84%;padding:18px 20px;border-radius:18px}.mc-logo{font-size:17px}.mc-card-name{font-size:19px;left:20px;bottom:52px}.mc-card-row{left:20px;bottom:15px;font-size:11px;gap:24px}.mc-face{right:18px}.mc-note{width:56%;padding:16px 16px 12px;right:0;bottom:0}.mc-note p{font-size:15px}.mc-copy h1{font-size:38px}.mc-stats strong{font-size:27px}.mc-stats>div{padding:0 10px}.mc-perks{grid-template-columns:1fr}.co-vote-opt img{width:130px;height:130px}.co-req{width:150px}.co-req-photo{width:110px;height:110px}}
+@media(prefers-reduced-motion:reduce){.mc-sheen{animation:none}.mc-card{transition:none}}

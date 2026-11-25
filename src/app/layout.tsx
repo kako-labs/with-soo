@@ -5,6 +5,8 @@ import "@/styles/experience.css";
 import "@/styles/mobile-compose.css";
 import "@/styles/additions.css";
 import "@/styles/circle.css";
+import "@/styles/together.css";
+import "@/styles/lounge.css";
 import { IconSprite } from "@/components/ui/Icon";
 import { OverlayProvider } from "@/components/ui/Overlay";
 import { PreviewStateProvider } from "@/lib/preview-state";

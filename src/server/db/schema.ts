@@ -28,7 +28,7 @@ export const attempts = pgTable(
     visibility: text("visibility").notNull().default("private"),
     /** 유튜브 리뷰에 소개해도 된다는 동의 */
     youtube: boolean("youtube").notNull().default(false),
-    /** SOO 반응 요청 (Circle 혜택, 한 달 2번) */
+    /** SOO에게 보내기 (Circle 회원이 체크한 것, 횟수 제한 없음) */
     request: boolean("request").notNull().default(false),
     imageUrl: text("image_url").notNull().default(""),
     filename: text("filename").notNull().default(""),
@@ -74,3 +74,20 @@ export const votes = pgTable("votes", {
   optionId: text("option_id").notNull(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 });
+
+/** Circle 라운지 대화 (11/25). Circle 회원만 읽고 쓴다. challenge_id = 채널 id (lounge · 도전 id) */
+export const messages = pgTable(
+  "messages",
+  {
+    id: text("id").primaryKey(),
+    challengeId: text("challenge_id").notNull(),
+    userId: text("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    text: text("text").notNull(),
+    /** 같이 붙인 내 기록 사진 (선택) */
+    imageUrl: text("image_url").notNull().default(""),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("messages_challenge_idx").on(t.challengeId, t.createdAt)],
+);

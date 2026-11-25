@@ -34,8 +34,8 @@ export const mapStories: MapStory[] = [
     events: [
       { day: 3, title: "A slightly chaotic first try", note: "The sauce was everywhere. Dinner was still delicious.", image: "/assets/chicken.jpg" },
       { day: 5, type: "reply", note: "You made it your own. That little bit of courage is my favorite ingredient." },
-      { day: 12, title: "A little less sauce. A little more confidence.", note: "Tried a smaller batch and took my time. I actually sat down to enjoy it.", image: "/assets/chicken.jpg" },
-      { day: 23, title: "This time, I made enough for two.", note: "My sister came over. I taught her the recipe I was afraid to try.", image: "/assets/chicken.jpg" },
+      { day: 12, title: "A little less sauce. A little more confidence.", note: "Tried a smaller batch and took my time. I actually sat down to enjoy it.", image: "/assets/fans/comfort-19842782.jpg" },
+      { day: 23, title: "This time, I made enough for two.", note: "My sister came over. I taught her the recipe I was afraid to try.", image: "/assets/fans/comfort-20089296.jpg" },
     ],
   },
   {
@@ -53,7 +53,7 @@ export const mapStories: MapStory[] = [
     events: [
       { day: 4, title: "Ten minutes, just for me", note: "I left the headphones at home and noticed the trees on my own street.", image: "/assets/walk.jpg" },
       { day: 6, type: "reply", note: "You don’t have to go far to give yourself a new beginning." },
-      { day: 17, title: "I took the long way home", note: "Same neighborhood. A quieter mind. I want to remember that feeling.", image: "/assets/walk.jpg" },
+      { day: 17, title: "I took the long way home", note: "Same neighborhood. A quieter mind. I want to remember that feeling.", image: "/assets/fans/walk-18548002.jpg" },
     ],
   },
   {
@@ -74,7 +74,7 @@ export const mapStories: MapStory[] = [
     id: "morning", category: "self", title: "A slower morning", x: 428, y: 460, cover: "/assets/meal-2.jpg",
     subtitle: "Making room before the day gets busy.", opened: 22,
     events: [
-      { day: 26, title: "Breakfast before my phone", note: "A bowl, a cup of tea, and a few quiet minutes before the world came in.", image: "/assets/meal-2.jpg" },
+      { day: 20, title: "Breakfast before my phone", note: "A bowl, a cup of tea, and a few quiet minutes before the world came in.", image: "/assets/meal-2.jpg" },
     ],
   },
 ];

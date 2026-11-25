@@ -1,0 +1,33 @@
+/* ── 함께 (11/25): 사진 벽. 레퍼런스 Pinterest·Cosmos·Are.na — 사진이 주인공, 글은 올렸을 때만 ── */
+.wall-heading p strong{color:var(--purple);font-weight:600}
+.wall-lounge{display:inline-flex;align-items:center;gap:8px;padding:11px 18px;border-radius:99px;background:linear-gradient(135deg,#6a579b,#9475c9);color:#fff;font-size:13px;font-weight:600;box-shadow:0 10px 24px #6a579b33;white-space:nowrap}
+.wall-lounge .icon{width:16px;height:16px}
+.wall-filters{position:sticky;top:0;z-index:6;display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;padding:10px 0 14px;margin-bottom:6px;background:linear-gradient(var(--bg) 80%,#0000)}
+.wall-filters button{display:inline-flex;align-items:center;gap:8px;flex-shrink:0;padding:6px 14px 6px 6px;border-radius:99px;border:1px solid #e6dfee;background:#fff;font-size:13px;color:#6f6380;min-height:40px}
+.wall-filters button:first-child{padding-left:14px}
+.wall-filters button img{width:28px;height:28px;border-radius:50%;object-fit:cover}
+.wall-filters button span{font-size:11px;color:#a597b4;background:#f4f0f8;border-radius:99px;padding:2px 8px}
+.wall-filters button.on{background:#2f2440;border-color:#2f2440;color:#fff}
+.wall-filters button.on span{background:#ffffff26;color:#e9e0f6}
+.wall{columns:5 200px;column-gap:12px}
+.wall-tile{position:relative;break-inside:avoid;margin:0 0 12px;border-radius:16px;overflow:hidden;background:#ece6f3}
+.wall-open{display:block;width:100%;padding:0;aspect-ratio:1/var(--r)}
+.wall-open img{width:100%;height:100%;object-fit:cover;transition:transform .5s,filter .3s}
+.wall-tile:hover .wall-open img{transform:scale(1.035)}
+.wall-tile.mine{box-shadow:0 0 0 3px #8a6fc0}
+.wall-you{position:absolute;top:10px;left:10px;font-size:11px;font-weight:700;color:#fff;background:#6a579b;padding:4px 10px;border-radius:99px;pointer-events:none}
+.wall-soo{position:absolute;top:9px;right:9px;width:32px;height:32px;border-radius:50%;border:2.5px solid #fff;box-shadow:0 2px 8px #0003;overflow:hidden;pointer-events:none}
+.wall-soo img{width:100%;height:100%;object-fit:cover;object-position:28% 30%}
+.wall-tile figcaption{position:absolute;left:0;right:0;bottom:0;display:flex;align-items:flex-end;gap:9px;padding:34px 12px 11px;color:#fff;background:linear-gradient(#0000,#1d142acc);opacity:0;transform:translateY(6px);transition:opacity .2s,transform .2s;pointer-events:none}
+.wall-tile:hover figcaption,.wall-tile:focus-within figcaption{opacity:1;transform:none}
+.wall-tile figcaption .avatar{width:26px;height:26px;font-size:11px;flex-shrink:0}
+.wall-tile figcaption>span:nth-child(2){flex:1;min-width:0}
+.wall-tile figcaption strong{display:block;font-size:12.5px;font-weight:600}
+.wall-tile figcaption small{display:block;font-size:12px;line-height:1.35;opacity:.92;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.wall-like{pointer-events:auto;display:inline-flex;align-items:center;gap:4px;font-size:11px;color:#fff;padding:4px 2px;min-height:0}
+.wall-like .icon{width:16px;height:16px}
+.wall-like.liked .icon{fill:#f3b7cf;stroke:#f3b7cf}
+.wall-more{height:2px}
+.wall-end{text-align:center;color:#a99cb6;font-size:13px;margin:26px 0 8px}
+@media(hover:none){.wall-tile figcaption{opacity:1;transform:none;padding:24px 9px 8px}.wall-tile figcaption small{display:none}}
+@media(max-width:760px){.wall{columns:2;column-gap:8px}.wall-tile{margin-bottom:8px;border-radius:12px}.wall-filters button{font-size:12px}.wall-lounge{display:none}}
