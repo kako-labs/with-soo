@@ -15,6 +15,13 @@
       "when": 1795570799932,
       "tag": "0001_fan_chat",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1795778928820,
+      "tag": "0002_studio_challenges",
+      "breakpoints": true
     }
   ]
 }

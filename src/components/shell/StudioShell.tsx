@@ -1,7 +1,7 @@
 "use client";
 
 // SOO(크리에이터) 관리자 화면 틀 — 팬 앱(AppShell)과 따로. (11/24 사용자: "soo 화면이랑 구독자 화면이 섞여 있다")
-// 11/27: 관리자 화면으로 재설계 — Overview(숫자판) · Inbox(답장할 사진). 휴대폰은 위쪽 탭.
+// 11/27: 관리자 화면으로 재설계 — Overview(숫자판) · Inbox(답장할 사진) · Challenges(도전 등록). 휴대폰은 위쪽 탭.
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, type ReactNode } from "react";
@@ -11,6 +11,7 @@ import { useNow, useStudioQueue } from "@/components/studio/useStudioQueue";
 const NAV: { href: string; label: string; icon: IconName }[] = [
   { href: "/studio", label: "Overview", icon: "sun" },
   { href: "/studio/inbox", label: "Inbox", icon: "message" },
+  { href: "/studio/challenges", label: "Challenges", icon: "leaf" },
 ];
 
 export function StudioShell({ children }: { children: ReactNode }) {

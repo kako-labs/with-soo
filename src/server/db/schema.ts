@@ -1,7 +1,7 @@
 // DB 표 정의 (Drizzle, Postgres).
 // 도전·가상 팬 사진·지도 예시 같은 "콘텐츠"는 아직 src/lib/mock 에 코드로 둔다.
 // 여기에는 사람이 만드는 기록(참여·반응·좋아요·투표·구독 여부)만 둔다.
-import { boolean, index, pgTable, primaryKey, text, timestamp } from "drizzle-orm/pg-core";
+import { boolean, index, jsonb, pgTable, primaryKey, text, timestamp } from "drizzle-orm/pg-core";
 
 export const users = pgTable("users", {
   id: text("id").primaryKey(),
@@ -91,3 +91,29 @@ export const messages = pgTable(
   },
   (t) => [index("messages_challenge_idx").on(t.challengeId, t.createdAt)],
 );
+
+/**
+ * SOO가 관리자 화면(/studio/challenges)에서 만든 도전 (11/27).
+ * 처음 도전 3개는 아직 src/lib/mock/challenges.ts 에 있고, 여기에는 새로 만든 것만 둔다.
+ * status: draft(임시 저장) | scheduled(시작일 예약) | live(공개)
+ */
+export const studioChallenges = pgTable("studio_challenges", {
+  id: text("id").primaryKey(),
+  title: text("title").notNull(),
+  short: text("short").notNull(),
+  /** kitchen | outside | self */
+  category: text("category").notNull().default("kitchen"),
+  cover: text("cover").notNull().default(""),
+  time: text("time").notNull().default(""),
+  description: text("description").notNull().default(""),
+  tiny: text("tiny").notNull().default(""),
+  full: text("full").notNull().default(""),
+  /** [{ name, link? }] */
+  ingredients: jsonb("ingredients").$type<{ name: string; link?: string }[]>().notNull().default([]),
+  steps: jsonb("steps").$type<string[]>().notNull().default([]),
+  status: text("status").notNull().default("draft"),
+  /** 시작일 (YYYY-MM-DD) */
+  startsOn: text("starts_on").notNull().default(""),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+});

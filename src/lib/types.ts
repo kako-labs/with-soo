@@ -146,3 +146,29 @@ export interface ChatMessage {
   /** 쓴 시각(ms) */
   createdAt: number;
 }
+
+/** 관리자 화면에서 만드는 도전의 상태 (11/27) */
+export type ChallengeStatus = "draft" | "scheduled" | "live";
+
+/** 관리자 화면 도전 목록·편집기에서 쓰는 모양 */
+export interface StudioChallenge {
+  id: string;
+  title: string;
+  short: string;
+  category: Category;
+  cover: string;
+  time: string;
+  description: string;
+  /** 작게 시작하는 방법 한 줄 */
+  tiny: string;
+  /** SOO처럼 하는 방법 한 줄 */
+  full: string;
+  ingredients: Ingredient[];
+  steps: string[];
+  status: ChallengeStatus;
+  /** 시작일 YYYY-MM-DD */
+  startsOn: string;
+  /** 처음부터 있던 도전(mock) — 편집하지 않는다 */
+  builtIn?: boolean;
+  updatedAt: number;
+}

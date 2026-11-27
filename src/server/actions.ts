@@ -12,9 +12,9 @@ import { studioSamples } from "@/lib/mock/community";
 import { studioSampleIds, studioSampleRecords } from "@/lib/mock/studio";
 import { voteOptions } from "@/lib/mock/circle";
 import { channels, sampleMessages } from "@/lib/mock/chat";
-import type { ChatMessage, PreviewState, StudioRecord, StudioStats, Submission } from "@/lib/types";
+import type { Category, ChallengeStatus, ChatMessage, PreviewState, StudioChallenge, StudioRecord, StudioStats, Submission } from "@/lib/types";
 
-const { users, attempts, reactions, likes, votes, messages } = schema;
+const { users, attempts, reactions, likes, votes, messages, studioChallenges } = schema;
 
 type AttemptRow = typeof attempts.$inferSelect;
 
@@ -233,6 +233,110 @@ export async function loadStudioStats(): Promise<StudioStats> {
   const counts: Record<string, number> = {};
   for (const v of voteRows) counts[v.optionId] = (counts[v.optionId] ?? 0) + 1;
   return { votes: counts, members: memberRows.length };
+}
+
+/* ── 관리자: 도전 등록 (11/27) ── */
+
+type StudioChallengeRow = typeof studioChallenges.$inferSelect;
+
+function toStudioChallenge(r: StudioChallengeRow): StudioChallenge {
+  return {
+    id: r.id,
+    title: r.title,
+    short: r.short,
+    category: (["kitchen", "outside", "self"].includes(r.category) ? r.category : "kitchen") as Category,
+    cover: r.cover,
+    time: r.time,
+    description: r.description,
+    tiny: r.tiny,
+    full: r.full,
+    ingredients: r.ingredients,
+    steps: r.steps,
+    status: (["draft", "scheduled", "live"].includes(r.status) ? r.status : "draft") as ChallengeStatus,
+    startsOn: r.startsOn,
+    updatedAt: r.updatedAt.getTime(),
+  };
+}
+
+/** 관리자 도전 목록: 처음부터 있던 도전(mock, 공개 중) + SOO가 만든 도전(DB) */
+export async function loadStudioChallenges(): Promise<StudioChallenge[]> {
+  await requireCreator();
+  const db = await getDb();
+  const rows = await db.select().from(studioChallenges).orderBy(desc(studioChallenges.updatedAt));
+  const builtIn: StudioChallenge[] = Object.values(challenges).map((c) => ({
+    id: c.id,
+    title: c.title,
+    short: c.short,
+    category: c.category,
+    cover: c.cover,
+    time: c.time,
+    description: c.description,
+    tiny: c.tinyText,
+    full: c.fullText,
+    ingredients: c.ingredients,
+    steps: c.steps,
+    status: "live",
+    startsOn: "",
+    builtIn: true,
+    updatedAt: 0,
+  }));
+  return [...rows.map(toStudioChallenge), ...builtIn];
+}
+
+const challengeInput = z.object({
+  id: z.string().max(80).optional(),
+  title: z.string().trim().max(120),
+  short: z.string().trim().max(80),
+  category: z.enum(["kitchen", "outside", "self"]),
+  cover: z.union([z.literal(""), z.string().regex(/^\/(api\/uploads|assets)\/[\w./-]+$/)]),
+  time: z.string().trim().max(40),
+  description: z.string().trim().max(600),
+  tiny: z.string().trim().max(200),
+  full: z.string().trim().max(200),
+  ingredients: z
+    .array(z.object({ name: z.string().trim().min(1).max(100), link: z.union([z.literal(""), z.string().url().max(500)]).optional() }))
+    .max(20),
+  steps: z.array(z.string().trim().min(1).max(300)).max(12),
+  status: z.enum(["draft", "scheduled", "live"]),
+  startsOn: z.union([z.literal(""), z.string().regex(/^\d{4}-\d{2}-\d{2}$/)]),
+});
+
+/** 도전 저장 (새로 만들기·고치기). 공개·예약은 제목·사진·짧은 이름이 있어야 한다 */
+export async function saveStudioChallenge(input: z.input<typeof challengeInput>): Promise<StudioChallenge> {
+  await requireCreator();
+  const data = challengeInput.parse(input);
+  if (data.status !== "draft" && (!data.title || !data.short || !data.cover)) throw new Error("A photo, a title and a short name are needed to publish");
+  if (data.status === "scheduled" && !data.startsOn) throw new Error("Pick a start date");
+  if (data.id && challenges[data.id]) throw new Error("Starter challenges cannot be edited here");
+  const db = await getDb();
+  const values = {
+    title: data.title || "Untitled challenge",
+    short: data.short,
+    category: data.category,
+    cover: data.cover,
+    time: data.time,
+    description: data.description,
+    tiny: data.tiny,
+    full: data.full,
+    ingredients: data.ingredients.map((i) => (i.link ? { name: i.name, link: i.link } : { name: i.name })),
+    steps: data.steps,
+    status: data.status,
+    startsOn: data.status === "live" && !data.startsOn ? new Date().toISOString().slice(0, 10) : data.startsOn,
+    updatedAt: new Date(),
+  };
+  const [row] = data.id
+    ? await db.update(studioChallenges).set(values).where(eq(studioChallenges.id, data.id)).returning()
+    : await db.insert(studioChallenges).values({ id: randomUUID(), ...values }).returning();
+  if (!row) throw new Error("Challenge not found");
+  return toStudioChallenge(row);
+}
+
+/** 만든 도전 지우기 (처음부터 있던 도전은 못 지운다) */
+export async function deleteStudioChallenge(id: string): Promise<void> {
+  await requireCreator();
+  const key = z.string().min(1).max(80).parse(id);
+  const db = await getDb();
+  await db.delete(studioChallenges).where(eq(studioChallenges.id, key));
 }
 
 const channelId = z.string().refine((id) => channels.some((c) => c.id === id), "Unknown channel");
