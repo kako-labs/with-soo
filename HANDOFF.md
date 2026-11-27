@@ -21,7 +21,7 @@
   - `/studio` **Overview** (11/27 2차, 사용자: “더 딱 한 눈에 들어오게”) — 숫자 3개(매출·회원·주간 사진)를 누르면 바뀌는 큰 그래프 하나 + 답장 기다리는 수 카드(도전별 나눔) + 도전별 표 + 다음 도전 투표. 사진 줄은 Inbox와 겹쳐서 뺐다. 회원·매출·사진 합계는 예시 숫자(`src/lib/mock/studio.ts`의 `overviewSample`) → 결제·DB 집계로 바꿀 자리. 투표·회원 수는 DB 값을 더한다(`loadStudioStats`)
   - `/studio/inbox` **Inbox** (11/27 4차, 사용자: “카드로 돼서 드래그할 수 있는 거 … 그 느낌으로” → 「겹친 카드 더미(스와이프)」 선택) — 「To answer / Sent」 탭 + 도전 거르기 + 가운데 큰 카드 한 장(뒤에 다음 카드가 겹쳐 보임). 카드를 어느 방향으로든 끌어 던지거나(11/27 사용자: “모든 방향 다 되게”) →/← 로 넘기고, 옆(휴대폰은 아래)에서 바로 note(빠른 문구 버튼은 사용자 결정으로 뺌). 보내면 카드가 날아가고 다음 장. 다시 해 본 팬은 카드 안 「First try / Now」. SOO 화면 전체 흰 바탕·연보라
   - Overview 도전 표의 「Came back」(다시 해 본 비율) 칸은 사용자 결정으로 뺐다(11/27)
-  - `/studio/challenges` **Challenges** (11/27, 사용자: “챌린지를 등록하는 화면도 있어야 할 거 같아”) — 목록(Live·Scheduled·Draft, 처음 도전 3개는 고치지 않음) + 편집기(사진·제목·짧은 이름·분야·시간·SOO 이야기·두 가지 참여 방법·준비물(쇼핑 링크 선택)·순서·지금 공개/날짜 예약/임시 저장·삭제). 오른쪽에 팬 앱 Today 카드 모양 미리보기. DB 표 `studio_challenges`(`drizzle/0002`). **아직 안 함: 새로 만든 도전을 팬 앱 Today·Inbox 거르기·Overview 표에 띄우기**(팬 앱은 아직 `src/lib/mock/challenges.ts`를 읽음)
+  - `/studio/challenges` **Challenges** (11/27, 사용자: “챌린지를 등록하는 화면도 있어야 할 거 같아”) — 목록(Live·Scheduled·Draft, 처음 도전 3개는 고치지 않음) + 편집기(사진·제목·짧은 이름·분야(추천 9개 + 직접 적기)·SOO 이야기·준비물(쇼핑 링크 선택)·순서·지금 공개/날짜 예약/임시 저장·삭제. 「참여 방법 두 가지」·「걸리는 시간」 칸은 사용자 결정으로 뺌, DB 열은 빈 값). 오른쪽에 팬 앱 Today 카드 모양 미리보기. DB 표 `studio_challenges`(`drizzle/0002`). **아직 안 함: 새로 만든 도전을 팬 앱 Today·Inbox 거르기·Overview 표에 띄우기**(팬 앱은 아직 `src/lib/mock/challenges.ts`를 읽음)
   - 예시 팬 요청 약 30건(`studioSampleRecords`, 사진 벽 사진으로 만듦)이 실제 DB 요청과 섞여 보인다. 일부는 이미 보낸 note(예시)가 있다
 - **Circle 라운지 `(lounge)`: `/lounge` — 구독자(Circle)만 쓰는 대화방 하나.** 서버(`requireMember`)도 회원이 아니면 읽기·쓰기를 막는다
 

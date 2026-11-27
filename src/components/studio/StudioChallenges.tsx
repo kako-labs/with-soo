@@ -2,6 +2,7 @@
 
 // SOO 관리자 화면 · Challenges (11/27). 사용자: “챌린지를 등록하는 화면도 있어야 할 거 같아. UI 비슷하게 해서 잘 만들어줘”.
 // 목록(공개 중·예약·임시 저장) → 새로 만들기/고치기 편집기. 편집기 오른쪽에는 팬 앱 Today 카드 모양 미리보기.
+// 11/27 사용자: 「Two ways to join」·「How long」 “둘 다 빼줘” → 칸 없음(DB 열은 빈 값으로 둔다).
 // 저장은 DB(studio_challenges). 처음 도전 3개(mock)는 목록에만 보이고 고치지 않는다.
 // 아직 안 한 것: 새로 만든 도전을 팬 앱 Today에 띄우기(팬 앱은 아직 mock 도전을 읽음).
 import Link from "next/link";
@@ -26,7 +27,6 @@ const CATEGORIES = [
   "At work",
   "Winding down",
 ];
-const TIMES = ["5 minutes", "10 minutes", "20 minutes", "30 minutes"];
 const STATUS_LABEL: Record<ChallengeStatus, string> = { live: "Live", scheduled: "Scheduled", draft: "Draft" };
 
 type Filter = "all" | ChallengeStatus;
@@ -37,7 +37,7 @@ const EMPTY: Draft = {
   short: "",
   category: "In the kitchen",
   cover: "",
-  time: "20 minutes",
+  time: "",
   description: "",
   tiny: "",
   full: "",
@@ -140,8 +140,10 @@ export function StudioChallenges() {
                     </>
                   ) : c.status === "live" ? (
                     "Just started"
+                  ) : c.status === "draft" ? (
+                    "Not published yet"
                   ) : (
-                    c.time
+                    "Coming soon"
                   )}
                 </span>
               </div>
@@ -323,16 +325,6 @@ function ChallengeEditor({
                 )}
               </div>
             </div>
-            <div className="ch-field">
-              <span>How long</span>
-              <div className="ch-pills">
-                {TIMES.map((t) => (
-                  <button key={t} aria-pressed={d.time === t} onClick={() => set("time", t)}>
-                    {t.replace(" minutes", " min")}
-                  </button>
-                ))}
-              </div>
-            </div>
             <label className="ch-field">
               <span>Your story</span>
               <textarea
@@ -345,31 +337,10 @@ function ChallengeEditor({
             </label>
           </section>
 
-          {/* 3. 참여 방법 */}
+          {/* 3. 준비물 */}
           <section className="ch-section">
             <h2>
-              <span>3</span> Two ways to join
-            </h2>
-            <div className="ch-ways">
-              <label className="ch-way">
-                <span>
-                  <Icon name="leaf" /> Small start
-                </span>
-                <input className="form-field" value={d.tiny} maxLength={200} placeholder="Use what you have. A small version counts." onChange={(e) => set("tiny", e.target.value)} />
-              </label>
-              <label className="ch-way">
-                <span>
-                  <Icon name="heart" /> Like Soo
-                </span>
-                <input className="form-field" value={d.full} maxLength={200} placeholder="Try it the way I did, then add your touch." onChange={(e) => set("full", e.target.value)} />
-              </label>
-            </div>
-          </section>
-
-          {/* 4. 준비물 */}
-          <section className="ch-section">
-            <h2>
-              <span>4</span> What you need <small>optional</small>
+              <span>3</span> What you need <small>optional</small>
             </h2>
             {d.ingredients.map((ing, i) => (
               <div className="ch-row-input ch-ing" key={i}>
@@ -399,10 +370,10 @@ function ChallengeEditor({
             </button>
           </section>
 
-          {/* 5. 순서 */}
+          {/* 4. 순서 */}
           <section className="ch-section">
             <h2>
-              <span>5</span> Steps
+              <span>4</span> Steps
             </h2>
             {steps.map((st, i) => (
               <div className="ch-row-input ch-step" key={i}>
@@ -429,10 +400,10 @@ function ChallengeEditor({
             ) : null}
           </section>
 
-          {/* 6. 공개 */}
+          {/* 5. 공개 */}
           <section className="ch-section ch-publish">
             <h2>
-              <span>6</span> When fans see it
+              <span>5</span> When fans see it
             </h2>
             <div className="ch-pills">
               <button aria-pressed={when === "now"} onClick={() => setWhen("now")}>
@@ -480,27 +451,8 @@ function ChallengeEditor({
               <h3>{(d.short || "A short name").replace(/\.?$/, ".")}</h3>
               <p>{d.description || "A few words from you about this little thing."}</p>
               <div className="ch-p-meta">
-                <span>
-                  <Icon name="clock" /> {d.time}
-                </span>
                 <span>{d.category}</span>
               </div>
-              {d.tiny || d.full ? (
-                <div className="ch-p-ways">
-                  {d.tiny ? (
-                    <div>
-                      <b>Small start</b>
-                      <span>{d.tiny}</span>
-                    </div>
-                  ) : null}
-                  {d.full ? (
-                    <div>
-                      <b>Like Soo</b>
-                      <span>{d.full}</span>
-                    </div>
-                  ) : null}
-                </div>
-              ) : null}
               <div className="ch-p-buttons">
                 <span>How to make it</span>
                 <span className="primary">
