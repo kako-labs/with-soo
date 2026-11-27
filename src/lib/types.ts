@@ -97,6 +97,20 @@ export interface StudioRecord {
   request: boolean;
   changed: boolean;
   sourceId?: string;
+  /** 같은 팬끼리 묶을 때 쓰는 키 (관리자 화면, 11/27) */
+  fanId?: string;
+  /** 어느 도전인지 */
+  challenge?: ChallengeId;
+  /** 올린 시각 (ms) — 기다린 시간·정렬 */
+  createdAt?: number;
+}
+
+/** 관리자 화면 첫 화면 숫자 (DB에서 센 것) */
+export interface StudioStats {
+  /** 다음 도전 투표 (DB 표만) */
+  votes: Record<string, number>;
+  /** DB의 Circle 회원 수 */
+  members: number;
 }
 
 /** 지금 사용자의 화면 상태 (서버 DB에서 읽음: src/server/actions.ts loadState) */

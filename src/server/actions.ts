@@ -9,9 +9,10 @@ import { getDb, schema } from "@/server/db";
 import { currentUser, requireCreator } from "@/server/auth";
 import { challenges } from "@/lib/mock/challenges";
 import { studioSamples } from "@/lib/mock/community";
+import { studioSampleIds, studioSampleRecords } from "@/lib/mock/studio";
 import { voteOptions } from "@/lib/mock/circle";
 import { channels, sampleMessages } from "@/lib/mock/chat";
-import type { ChatMessage, PreviewState, StudioRecord, Submission } from "@/lib/types";
+import type { ChatMessage, PreviewState, StudioRecord, StudioStats, Submission } from "@/lib/types";
 
 const { users, attempts, reactions, likes, votes, messages } = schema;
 
@@ -178,14 +179,27 @@ export async function loadCreatorQueue(): Promise<{ records: StudioRecord[]; rep
       request: true,
       changed: !!p,
       sourceId: a.id,
+      fanId: a.userId,
+      challenge: a.challengeId,
+      createdAt: a.createdAt.getTime(),
     };
   });
-  const records = [...studioSamples.filter((s) => s.request), ...real];
+  // 예시 팬 기록(관리자 화면을 운영하는 모습으로 보이게, 11/27) + 실제 DB 기록
+  const samples = studioSampleRecords();
+  const records: StudioRecord[] = [
+    ...samples.map((s) => {
+      const r: StudioRecord & { presetNote?: string } = { ...s };
+      delete r.presetNote;
+      return r;
+    }),
+    ...real,
+  ];
   const ids = records.map((r) => r.sourceId ?? r.id);
   const sent = await db.select().from(reactions).where(inArray(reactions.attemptId, ids));
-  const replies = Object.fromEntries(
-    sent.map((r) => [studioSamples.some((s) => s.id === r.attemptId) ? r.attemptId : "local:" + r.attemptId, r.text]),
+  const replies: Record<string, string> = Object.fromEntries(
+    samples.filter((s) => s.presetNote).map((s) => [s.id, s.presetNote as string]),
   );
+  for (const r of sent) replies[studioSampleIds.has(r.attemptId) ? r.attemptId : "local:" + r.attemptId] = r.text;
   return { records, replies };
 }
 
@@ -201,13 +215,24 @@ export async function sendReply(recordId: string, text: string): Promise<void> {
     const [a] = await db.select({ request: attempts.request }).from(attempts).where(eq(attempts.id, attemptId));
     if (!a?.request) throw new Error("This moment was not sent to Soo");
   } else {
-    if (!studioSamples.some((s) => s.id === id && s.request)) throw new Error("Unknown record");
+    if (!studioSampleIds.has(id)) throw new Error("Unknown record");
     attemptId = id;
   }
   await db
     .insert(reactions)
     .values({ attemptId, creatorId: creator.id, text: body })
     .onConflictDoUpdate({ target: reactions.attemptId, set: { text: body, createdAt: new Date() } });
+}
+
+/** 관리자 첫 화면: 투표 수·Circle 회원 수 (DB에서 센 것. 예시 기본값은 화면에서 더한다) */
+export async function loadStudioStats(): Promise<StudioStats> {
+  await requireCreator();
+  const db = await getDb();
+  const voteRows = await db.select({ optionId: votes.optionId }).from(votes);
+  const memberRows = await db.select({ id: users.id }).from(users).where(eq(users.circle, true));
+  const counts: Record<string, number> = {};
+  for (const v of voteRows) counts[v.optionId] = (counts[v.optionId] ?? 0) + 1;
+  return { votes: counts, members: memberRows.length };
 }
 
 const channelId = z.string().refine((id) => channels.some((c) => c.id === id), "Unknown channel");
