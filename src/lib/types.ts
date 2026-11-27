@@ -103,6 +103,8 @@ export interface StudioRecord {
   challenge?: ChallengeId;
   /** 올린 시각 (ms) — 기다린 시간·정렬 */
   createdAt?: number;
+  /** 사진 세로/가로 비율 (사진 벽 배치용, 모르면 원래 크기로) */
+  ratio?: number;
 }
 
 /** 관리자 화면 첫 화면 숫자 (DB에서 센 것) */

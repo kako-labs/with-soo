@@ -32,6 +32,7 @@ function buildInboxSamples(now: number): (StudioRecord & { presetNote?: string }
       challenge: latest.challenge,
       title: latest.note,
       image: latest.image,
+      ratio: latest.ratio,
       firstImage: first?.image,
       note: latest.note,
       firstNote: first?.note,

@@ -19,7 +19,7 @@
 - 팬 앱 `(fan)`: Today · 함께(사진 벽) · 내 기록(스탬프·참여 지도) · Circle(회원 카드)
 - SOO 관리자 화면 `(studio)` (11/27 재설계 — 사용자: “이렇게 다 나열하면 오히려 보기 불편할 거 같아”):
   - `/studio` **Overview** (11/27 2차, 사용자: “더 딱 한 눈에 들어오게”) — 숫자 3개(매출·회원·주간 사진)를 누르면 바뀌는 큰 그래프 하나 + 답장 기다리는 수 카드(도전별 나눔) + 도전별 표 + 다음 도전 투표. 사진 줄은 Inbox와 겹쳐서 뺐다. 회원·매출·사진 합계는 예시 숫자(`src/lib/mock/studio.ts`의 `overviewSample`) → 결제·DB 집계로 바꿀 자리. 투표·회원 수는 DB 값을 더한다(`loadStudioStats`)
-  - `/studio/inbox` **Inbox** — 「To answer / Sent」 탭, 도전별 거르기, 사진 격자 ↔ 팬별 묶음, 오른쪽 답장 패널(처음/지금 비교·빠른 note·Skip), 보내면 다음 사진으로. 휴대폰은 패널이 화면을 덮는 시트
+  - `/studio/inbox` **Inbox** (11/27 3차, 사용자: “our little moments 같은 ui … 담백하게, 하나씩 잘 볼 수 있게”, “전체적인 UI가 너무 칙칙해”) — 「To answer / Sent」 탭 + 도전 거르기 + 팬 앱 사진 벽 같은 사진 벽(원래 비율, 이름은 올렸을 때만). 누르거나 「Answer one by one」을 누르면 한 장씩 크게 보는 화면(←/→, 처음/지금 전환, 빠른 note, 보내면 다음). SOO 화면 전체를 흰 바탕·연보라로 밝게
   - 예시 팬 요청 약 30건(`studioSampleRecords`, 사진 벽 사진으로 만듦)이 실제 DB 요청과 섞여 보인다. 일부는 이미 보낸 note(예시)가 있다
 - **Circle 라운지 `(lounge)`: `/lounge` — 구독자(Circle)만 쓰는 대화방 하나.** 서버(`requireMember`)도 회원이 아니면 읽기·쓰기를 막는다
 
