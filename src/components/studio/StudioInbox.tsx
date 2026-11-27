@@ -13,12 +13,6 @@ import { ageLabel, inboxFocus, useNow, useStudioQueue } from "./useStudioQueue";
 
 type Tab = "waiting" | "sent";
 
-const QUICK_NOTES = [
-  "This looks so calm. Thank you for sharing it with me.",
-  "Small and real. That is exactly the point.",
-  "You came back and made it your own. I love that.",
-];
-
 const COLORS = ["pink", "sage", "lilac", "olive"] as const;
 export const fanColor = (name: string) => COLORS[[...name].reduce((n, c) => n + c.charCodeAt(0), 0) % COLORS.length];
 const challengeName = (id?: string) => (id && challenges[id]?.short) || "Challenge";
@@ -26,6 +20,9 @@ const ago = (label: string) => (!label ? "" : label === "now" ? "just now" : `${
 
 /** 이만큼 끌면 카드를 던진다 (px) */
 const THROW = 110;
+
+type Vec = { x: number; y: number };
+const ZERO: Vec = { x: 0, y: 0 };
 
 // 화면을 떠났다 돌아와도 보던 탭·도전을 기억한다
 const memory: { tab: Tab; challenge: string } = { tab: "waiting", challenge: "all" };
@@ -45,10 +42,10 @@ export function StudioInbox() {
   const [draft, setDraft] = useState("");
   const [editing, setEditing] = useState(false);
   // 끄는 중인 거리, 던지는 중인 방향
-  const [drag, setDrag] = useState(0);
-  const [flying, setFlying] = useState<0 | 1 | -1>(0);
+  const [drag, setDrag] = useState<Vec>(ZERO);
+  const [flying, setFlying] = useState<Vec | null>(null);
   const [dragging, setDragging] = useState(false);
-  const start = useRef<{ x: number; id: number } | null>(null);
+  const start = useRef<{ x: number; y: number; id: number } | null>(null);
 
   useEffect(() => {
     delete inboxFocus.id;
@@ -93,7 +90,7 @@ export function StudioInbox() {
     setShowFirst(false);
     setDraft("");
     setEditing(false);
-    setDrag(0);
+    setDrag(ZERO);
   };
   const setTab = (t: Tab) => {
     setTabState(t);
@@ -108,11 +105,11 @@ export function StudioInbox() {
 
   /** 카드를 던진 뒤 다음 장으로. advance=false면 (보내서 목록에서 빠지는 경우) 자리 그대로 */
   const throwCard = useCallback(
-    (dir: 1 | -1, advance: boolean) => {
+    (dir: Vec, advance: boolean) => {
       setFlying(dir);
       window.setTimeout(() => {
-        setFlying(0);
-        setDrag(0);
+        setFlying(null);
+        setDrag(ZERO);
         setShowFirst(false);
         setDraft("");
         setEditing(false);
@@ -122,7 +119,7 @@ export function StudioInbox() {
     [],
   );
   const next = useCallback(() => {
-    if (at < deck.length - 1) throwCard(-1, true);
+    if (at < deck.length - 1) throwCard({ x: -1, y: 0 }, true);
   }, [at, deck.length, throwCard]);
   const prev = useCallback(() => {
     if (at > 0) {
@@ -144,19 +141,21 @@ export function StudioInbox() {
   // 끌기
   const onDown = (e: ReactPointerEvent) => {
     if ((e.target as HTMLElement).closest("button")) return;
-    start.current = { x: e.clientX, id: e.pointerId };
+    start.current = { x: e.clientX, y: e.clientY, id: e.pointerId };
     setDragging(true);
     (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
   };
   const onMove = (e: ReactPointerEvent) => {
-    if (start.current?.id === e.pointerId) setDrag(e.clientX - start.current.x);
+    if (start.current?.id === e.pointerId) setDrag({ x: e.clientX - start.current.x, y: e.clientY - start.current.y });
   };
   const onUp = () => {
     if (!start.current) return;
     start.current = null;
     setDragging(false);
-    if (Math.abs(drag) > THROW && at < deck.length - 1) throwCard(drag > 0 ? 1 : -1, true);
-    else setDrag(0);
+    // 어느 방향으로든 충분히 끌면 그 방향으로 던진다
+    const dist = Math.hypot(drag.x, drag.y);
+    if (dist > THROW && at < deck.length - 1) throwCard({ x: drag.x / dist, y: drag.y / dist }, true);
+    else setDrag(ZERO);
   };
 
   const text = draft || (editing ? sent ?? "" : "");
@@ -172,8 +171,8 @@ export function StudioInbox() {
     }
     const name = card.author;
     if (tab === "waiting") {
-      // 보낸 카드는 오른쪽으로 날아가고 목록에서 빠진다 → 같은 자리에 다음 카드
-      throwCard(1, false);
+      // 보낸 카드는 위로 날아가고 목록에서 빠진다 → 같은 자리에 다음 카드
+      throwCard({ x: 0, y: -1 }, false);
       window.setTimeout(() => markSent(card.id, text.trim()), 260);
     } else {
       markSent(card.id, text.trim());
@@ -226,16 +225,17 @@ export function StudioInbox() {
 
       {card ? (
         <div className="deck-layout">
-          <section className="deck-area" aria-label="Moments">
+          <section className={`deck-area${dragging || flying ? " lifted" : ""}`} aria-label="Moments">
             <div className="deck">
               {stack
                 .map((r, depth) => {
                   const top = depth === 0;
-                  const dx = top ? (flying ? flying * 700 : drag) : 0;
-                  const pull = Math.min(Math.abs(drag) / THROW, 1);
+                  const dx = top ? (flying ? flying.x * 900 : drag.x) : 0;
+                  const dy = top ? (flying ? flying.y * 900 : drag.y) : 0;
+                  const pull = Math.min(Math.hypot(drag.x, drag.y) / THROW, 1);
                   const style = top
                     ? {
-                        transform: `translateX(${dx}px) rotate(${dx / 22}deg)`,
+                        transform: `translate(${dx}px, ${dy}px) rotate(${dx / 22}deg)`,
                         transition: dragging ? "none" : "transform .26s ease, opacity .26s",
                         opacity: flying ? 0 : 1,
                       }
@@ -266,7 +266,7 @@ export function StudioInbox() {
                             </button>
                           </div>
                         ) : null}
-                        {top && drag !== 0 ? <span className="deck-hint" style={{ opacity: pull }}>Later</span> : null}
+                        {top && (drag.x || drag.y) ? <span className="deck-hint" style={{ opacity: pull }}>Later</span> : null}
                       </div>
                       <div className="deck-info">
                         <div className="deck-who">
@@ -309,13 +309,6 @@ export function StudioInbox() {
                 <h2>
                   A note to <em>{card.author}</em>
                 </h2>
-                <div className="quick-notes" aria-label="Quick notes">
-                  {QUICK_NOTES.map((q) => (
-                    <button key={q} onClick={() => setDraft(q)}>
-                      {q}
-                    </button>
-                  ))}
-                </div>
                 <textarea
                   className="form-field"
                   id="creator-reply"
