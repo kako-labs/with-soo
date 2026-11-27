@@ -79,8 +79,9 @@ export const overviewSample = {
   price: 3.99,
   members: [612, 744, 903, 1021, 1198, 1284],
   months: ["Jun", "Jul", "Aug", "Sep", "Oct", "Nov"],
-  photosThisWeek: 312,
-  photosLastWeek: 268,
+  /** 주별 참여 사진 수 (마지막이 이번 주) */
+  photosWeekly: [198, 221, 240, 236, 268, 312],
+  weeks: ["Oct 19", "Oct 26", "Nov 2", "Nov 9", "Nov 16", "Nov 23"],
   /** 도전별 참여 사진 수·다시 해 본 비율 */
   challenges: {
     comfort: { photos: 1840, cameBack: 0.34 },

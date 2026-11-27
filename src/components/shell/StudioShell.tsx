@@ -6,7 +6,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, type ReactNode } from "react";
 import { Flower, Icon, type IconName } from "@/components/ui/Icon";
-import { useStudioQueue } from "@/components/studio/useStudioQueue";
+import { useNow, useStudioQueue } from "@/components/studio/useStudioQueue";
 
 const NAV: { href: string; label: string; icon: IconName }[] = [
   { href: "/studio", label: "Overview", icon: "sun" },
@@ -16,6 +16,7 @@ const NAV: { href: string; label: string; icon: IconName }[] = [
 export function StudioShell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const { queue } = useStudioQueue();
+  const now = useNow();
   const waiting = queue ? queue.records.filter((r) => !queue.replies[r.id]).length : 0;
 
   useEffect(() => {
@@ -69,6 +70,10 @@ export function StudioShell({ children }: { children: ReactNode }) {
             {links("")}
           </nav>
           <div className="topbar-actions">
+            <span className="studio-date">
+              <Icon name="calendar" />
+              {now ? new Date(now).toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" }) : ""}
+            </span>
             <span className="studio-badge">Creator</span>
           </div>
         </header>

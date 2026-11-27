@@ -1,8 +1,9 @@
 "use client";
 
-// SOO 관리자 화면 · Overview (11/27). 들어오면 먼저 보는 숫자판:
-// 구독자·이번 달 매출·이번 주 사진·기다리는 사진 → 구독자 추이 → 기다리는 사진 → 도전별 → 다음 도전 투표.
-// 구독자·매출·사진 합계는 예시 숫자(실서비스에서는 결제·DB 집계). 기다리는 사진·투표는 DB를 더한다.
+// SOO 관리자 화면 · Overview (11/27 2차). 사용자: “더 딱 한 눈에 들어오게”, 기다리는 사진 줄은 Inbox와 겹쳐서 뺌.
+// 레퍼런스: Substack Home(숫자 3개 + 큰 그래프 하나), Patreon Insights, YouTube Studio 대시보드.
+// 구성: ① 숫자 3개를 누르면 바뀌는 큰 그래프 하나 ② 할 일 카드(답장 기다리는 수) ③ 도전별 표 ④ 다음 도전 투표.
+// 구독자·매출·사진 합계는 예시 숫자(실서비스에서는 결제·DB 집계). 기다리는 수·투표·회원 수는 DB를 더한다.
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { Icon } from "@/components/ui/Icon";
@@ -11,16 +12,19 @@ import { voteOptions } from "@/lib/mock/circle";
 import { overviewSample as S } from "@/lib/mock/studio";
 import { loadStudioStats } from "@/server/actions";
 import type { StudioStats } from "@/lib/types";
-import { ageDays, ageLabel, inboxFocus, useNow, useStudioQueue } from "./useStudioQueue";
+import { ageLabel, inboxFocus, useNow, useStudioQueue } from "./useStudioQueue";
 
 const fmt = (n: number) => n.toLocaleString("en-US");
 const money = (n: number) => "$" + Math.round(n).toLocaleString("en-US");
 const pct = (a: number, b: number) => Math.round(((a - b) / b) * 100);
 
+type Metric = "revenue" | "members" | "photos";
+
 /* eslint-disable @next/next/no-img-element -- 시안과 같은 <img> */
 export function StudioOverview() {
   const { queue } = useStudioQueue();
   const [stats, setStats] = useState<StudioStats | null>(null);
+  const [metric, setMetric] = useState<Metric>("revenue");
   const now = useNow();
 
   useEffect(() => {
@@ -30,16 +34,16 @@ export function StudioOverview() {
   }, []);
 
   const members = S.members.map((m, i) => (i === S.members.length - 1 ? m + (stats?.members ?? 0) : m));
-  const membersNow = members[members.length - 1];
-  const membersPrev = members[members.length - 2];
-  const revenue = membersNow * S.price;
+  const series: Record<Metric, { label: string; values: number[]; labels: string[]; show: (n: number) => string }> = {
+    revenue: { label: "Revenue / month", values: members.map((m) => m * S.price), labels: S.months, show: money },
+    members: { label: "Circle members", values: members, labels: S.months, show: fmt },
+    photos: { label: "Photos / week", values: S.photosWeekly, labels: S.weeks, show: fmt },
+  };
 
   const waiting = useMemo(() => {
     if (!queue) return [];
     return queue.records.filter((r) => !queue.replies[r.id]).sort((a, b) => (a.createdAt ?? 0) - (b.createdAt ?? 0));
   }, [queue]);
-  const oldest = waiting[0];
-
   const perChallenge = useMemo(() => {
     const c: Record<string, number> = {};
     for (const r of waiting) if (r.challenge) c[r.challenge] = (c[r.challenge] ?? 0) + 1;
@@ -48,179 +52,163 @@ export function StudioOverview() {
 
   const votes = voteOptions.map((o) => ({ ...o, n: (S.votes[o.id] ?? 0) + (stats?.votes[o.id] ?? 0) }));
   const voteTotal = votes.reduce((n, v) => n + v.n, 0) || 1;
+  const lead = [...votes].sort((a, b) => b.n - a.n)[0];
 
   const openInbox = (focus: typeof inboxFocus) => Object.assign(inboxFocus, focus);
   const hour = now ? new Date(now).getHours() : 9;
   const greeting = hour < 12 ? "Good morning" : hour < 18 ? "Good afternoon" : "Good evening";
+  const active = series[metric];
 
   return (
     <div className="overview">
       <header className="overview-head">
-        <div>
-          <span className="eyebrow">SOO’S STUDIO</span>
-          <h1>
-            {greeting}, <em>Soo.</em>
-          </h1>
-        </div>
-        <span className="overview-date">
-          <Icon name="calendar" />
-          {now ? new Date(now).toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" }) : ""}
-        </span>
+        <h1>
+          {greeting}, <em>Soo.</em>
+        </h1>
       </header>
 
-      <div className="kpi-row">
-        <div className="kpi">
-          <span className="kpi-label">
-            <Icon name="circle" /> Circle members
-          </span>
-          <strong>{fmt(membersNow)}</strong>
-          <Delta value={pct(membersNow, membersPrev)} />
-          <Spark values={members} />
-        </div>
-        <div className="kpi">
-          <span className="kpi-label">
-            <Icon name="heart" /> Revenue · Nov
-          </span>
-          <strong>{money(revenue)}</strong>
-          <Delta value={pct(revenue, membersPrev * S.price)} />
-          <Spark values={members.map((m) => m * S.price)} />
-        </div>
-        <div className="kpi">
-          <span className="kpi-label">
-            <Icon name="camera" /> Photos this week
-          </span>
-          <strong>{fmt(S.photosThisWeek)}</strong>
-          <Delta value={pct(S.photosThisWeek, S.photosLastWeek)} />
-          <Spark values={[198, 221, 240, 236, S.photosLastWeek, S.photosThisWeek]} />
-        </div>
-        <Link className="kpi kpi-accent" href="/studio/inbox" onClick={() => openInbox({ tab: "waiting" })}>
-          <span className="kpi-label">
-            <Icon name="message" /> Waiting for you
+      <div className="ov-top">
+        {/* ① 숫자 3개 + 큰 그래프 하나 */}
+        <section className="ov-card ov-hero" aria-label="Growth">
+          <div className="hero-metrics" role="tablist" aria-label="Chart">
+            {(Object.keys(series) as Metric[]).map((k) => {
+              const v = series[k].values;
+              const d = pct(v[v.length - 1], v[v.length - 2]);
+              return (
+                <button key={k} role="tab" aria-selected={metric === k} onClick={() => setMetric(k)}>
+                  <span>{series[k].label}</span>
+                  <strong>{series[k].show(v[v.length - 1])}</strong>
+                  <em className={d < 0 ? "down" : ""}>{`${d >= 0 ? "▲" : "▼"} ${Math.abs(d)}%`}</em>
+                </button>
+              );
+            })}
+          </div>
+          <AreaChart values={active.values} labels={active.labels} show={active.show} />
+        </section>
+
+        {/* ② 할 일: 답장 기다리는 사진 (사진 줄은 Inbox에만) */}
+        <Link className="ov-card ov-todo" href="/studio/inbox" onClick={() => openInbox({ tab: "waiting", challenge: "all" })}>
+          <span className="todo-label">
+            <Icon name="message" /> Waiting for your note
           </span>
           <strong>{queue ? waiting.length : "–"}</strong>
-          <span className="kpi-sub">{oldest ? `oldest ${ageLabel(oldest.createdAt, now)}` : queue ? "all caught up" : ""}</span>
-          <span className="kpi-go">
+          <span className="todo-sub">{waiting[0] ? `oldest ${ageLabel(waiting[0].createdAt, now)}` : queue ? "All caught up" : ""}</span>
+          <div className="todo-split" aria-hidden="true">
+            {Object.values(challenges).map((c) =>
+              perChallenge[c.id] ? <span key={c.id} className={`split-${c.id}`} style={{ flex: perChallenge[c.id] }} /> : null,
+            )}
+          </div>
+          <ul className="todo-legend">
+            {Object.values(challenges).map((c) => (
+              <li key={c.id}>
+                <i className={`split-${c.id}`} />
+                {c.short}
+                <b>{perChallenge[c.id] ?? 0}</b>
+              </li>
+            ))}
+          </ul>
+          <span className="todo-go">
             Open inbox <span aria-hidden="true">→</span>
           </span>
         </Link>
       </div>
 
-      <div className="overview-grid">
-        <section className="ov-card ov-members">
+      <div className="ov-bottom">
+        {/* ③ 도전별 한 표 */}
+        <section className="ov-card ov-table" aria-label="Challenges">
           <div className="ov-card-head">
-            <h2>Circle members</h2>
-            <span>
-              ${S.price.toFixed(2)} <small>/ month</small>
-            </span>
+            <h2>Challenges</h2>
           </div>
-          <Bars values={members} labels={S.months} />
+          <div className="ch-row ch-headrow" aria-hidden="true">
+            <span />
+            <span>Photos</span>
+            <span>Came back</span>
+            <span>Waiting</span>
+          </div>
+          {Object.values(challenges).map((c) => {
+            const s = S.challenges[c.id] ?? { photos: 0, cameBack: 0 };
+            const w = perChallenge[c.id] ?? 0;
+            return (
+              <Link
+                key={c.id}
+                className="ch-row"
+                href="/studio/inbox"
+                onClick={() => openInbox({ tab: "waiting", challenge: c.id })}
+              >
+                <span className="ch-name">
+                  <img src={c.cover} alt="" />
+                  {c.short}
+                </span>
+                <span className="ch-num">{fmt(s.photos)}</span>
+                <span className="ch-back">
+                  <span className="meter">
+                    <span style={{ width: `${s.cameBack * 100}%` }} />
+                  </span>
+                  {Math.round(s.cameBack * 100)}%
+                </span>
+                <span className={`ch-wait${w ? " on" : ""}`}>{w}</span>
+              </Link>
+            );
+          })}
         </section>
 
-        <section className="ov-card ov-waiting">
+        {/* ④ 다음 도전 투표 */}
+        <section className="ov-card ov-vote" aria-label="Next challenge vote">
           <div className="ov-card-head">
-            <h2>Waiting longest</h2>
-            <Link href="/studio/inbox" onClick={() => openInbox({ tab: "waiting" })}>
-              See all <span aria-hidden="true">→</span>
-            </Link>
+            <h2>Next challenge</h2>
+            <span>{fmt(voteTotal)} votes</span>
           </div>
-          <div className="waiting-strip">
-            {waiting.slice(0, 6).map((r) => (
-              <Link key={r.id} href="/studio/inbox" onClick={() => openInbox({ tab: "waiting", id: r.id, challenge: "all" })}>
-                <img src={r.image} alt="" />
-                <span className={ageDays(r.createdAt, now) >= 3 ? "old" : ""}>{ageLabel(r.createdAt, now)}</span>
-                <small>{r.author}</small>
-              </Link>
-            ))}
-            {queue && !waiting.length ? (
-              <p className="inbox-empty">
-                <Icon name="check" /> All caught up.
-              </p>
-            ) : null}
-          </div>
+          {votes.map((v) => (
+            <div className={`vote-row${v.id === lead.id ? " lead" : ""}`} key={v.id}>
+              <img src={v.image} alt="" />
+              <div>
+                <span>{v.title}</span>
+                <div className="meter">
+                  <span style={{ width: `${(v.n / voteTotal) * 100}%` }} />
+                </div>
+              </div>
+              <b>{Math.round((v.n / voteTotal) * 100)}%</b>
+            </div>
+          ))}
         </section>
       </div>
-
-      <section className="ov-challenges" aria-label="Challenges">
-        {Object.values(challenges).map((c) => {
-          const s = S.challenges[c.id] ?? { photos: 0, cameBack: 0 };
-          return (
-            <Link
-              key={c.id}
-              className="ov-challenge"
-              href="/studio/inbox"
-              onClick={() => openInbox({ tab: "waiting", challenge: c.id })}
-            >
-              <img src={c.cover} alt="" />
-              <div>
-                <strong>{c.short}</strong>
-                <div className="ov-ch-stats">
-                  <span>
-                    <b>{fmt(s.photos)}</b> photos
-                  </span>
-                  <span className={perChallenge[c.id] ? "waiting" : ""}>
-                    <b>{perChallenge[c.id] ?? 0}</b> waiting
-                  </span>
-                </div>
-                <div className="meter" aria-label={`${Math.round(s.cameBack * 100)}% came back`}>
-                  <span style={{ width: `${s.cameBack * 100}%` }} />
-                </div>
-                <small>{Math.round(s.cameBack * 100)}% came back for another try</small>
-              </div>
-            </Link>
-          );
-        })}
-      </section>
-
-      <section className="ov-card ov-vote">
-        <div className="ov-card-head">
-          <h2>Next challenge vote</h2>
-          <span>{fmt(voteTotal)} votes</span>
-        </div>
-        {votes.map((v) => (
-          <div className="vote-row" key={v.id}>
-            <img src={v.image} alt="" />
-            <span>{v.title}</span>
-            <div className="meter">
-              <span style={{ width: `${(v.n / voteTotal) * 100}%` }} />
-            </div>
-            <b>{Math.round((v.n / voteTotal) * 100)}%</b>
-          </div>
-        ))}
-      </section>
 
       <p className="overview-note">Members, revenue and photo totals are sample numbers for the demo.</p>
     </div>
   );
 }
 
-function Delta({ value }: { value: number }) {
-  return <span className={`kpi-delta${value < 0 ? " down" : ""}`}>{`${value >= 0 ? "▲" : "▼"} ${Math.abs(value)}%`}</span>;
-}
-
-/** 작은 추이선 */
-function Spark({ values }: { values: number[] }) {
-  const max = Math.max(...values);
-  const min = Math.min(...values);
-  const pts = values.map((v, i) => `${(i / (values.length - 1)) * 100},${28 - ((v - min) / (max - min || 1)) * 24}`).join(" ");
+/** 큰 추이 그래프 하나 (면 + 선, 마지막 점 강조) */
+function AreaChart({ values, labels, show }: { values: number[]; labels: string[]; show: (n: number) => string }) {
+  const W = 600;
+  const H = 200;
+  const max = Math.max(...values) * 1.1;
+  const x = (i: number) => (i / (values.length - 1)) * W;
+  const y = (v: number) => H - (v / max) * H;
+  const line = values.map((v, i) => `${x(i)},${y(v)}`).join(" ");
+  const last = values.length - 1;
   return (
-    <svg className="spark" viewBox="0 0 100 30" preserveAspectRatio="none" aria-hidden="true">
-      <polyline points={pts} />
-    </svg>
-  );
-}
-
-/** 월별 막대 */
-function Bars({ values, labels }: { values: number[]; labels: string[] }) {
-  const max = Math.max(...values);
-  return (
-    <div className="bars" role="img" aria-label={labels.map((l, i) => `${l} ${values[i]}`).join(", ")}>
-      {values.map((v, i) => (
-        <div key={labels[i]} className={i === values.length - 1 ? "now" : ""}>
-          <b>{fmt(v)}</b>
-          <span style={{ height: `${(v / max) * 100}%` }} />
-          <small>{labels[i]}</small>
-        </div>
-      ))}
+    <div className="area-chart" role="img" aria-label={labels.map((l, i) => `${l} ${show(values[i])}`).join(", ")}>
+      <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" aria-hidden="true">
+        {[0.25, 0.5, 0.75].map((g) => (
+          <line key={g} x1="0" x2={W} y1={H * g} y2={H * g} className="grid" />
+        ))}
+        <polygon points={`0,${H} ${line} ${W},${H}`} className="area" />
+        <polyline points={line} className="stroke" />
+      </svg>
+      <div className="area-plot" aria-hidden="true">
+        <span className="area-dot" style={{ top: `${(y(values[last]) / H) * 100}%` }} />
+        <span className="area-tip" style={{ top: `${(y(values[last]) / H) * 100}%` }}>
+          {show(values[last])}
+        </span>
+      </div>
+      <div className="area-labels">
+        {labels.map((l, i) => (
+          <span key={l} className={i === last ? "now" : ""}>
+            {l}
+          </span>
+        ))}
+      </div>
     </div>
   );
 }
