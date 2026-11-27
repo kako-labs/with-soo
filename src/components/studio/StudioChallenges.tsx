@@ -11,13 +11,20 @@ import { useOverlay } from "@/components/ui/Overlay";
 import { prepareImage, uploadImage } from "@/components/compose/prepareImage";
 import { deleteStudioChallenge, loadStudioChallenges, saveStudioChallenge } from "@/server/actions";
 import { overviewSample as S } from "@/lib/mock/studio";
-import type { Category, ChallengeStatus, StudioChallenge } from "@/lib/types";
+import type { ChallengeStatus, StudioChallenge } from "@/lib/types";
 import { inboxFocus, useNow } from "./useStudioQueue";
 
-const CATEGORIES: { id: Category; label: string }[] = [
-  { id: "kitchen", label: "In the kitchen" },
-  { id: "outside", label: "A little outside" },
-  { id: "self", label: "Just for you" },
+/** 분야 추천 — 여기서 고르거나 직접 적는다 */
+const CATEGORIES = [
+  "In the kitchen",
+  "A little outside",
+  "Just for you",
+  "Around the home",
+  "Moving my body",
+  "Making something",
+  "With someone I love",
+  "At work",
+  "Winding down",
 ];
 const TIMES = ["5 minutes", "10 minutes", "20 minutes", "30 minutes"];
 const STATUS_LABEL: Record<ChallengeStatus, string> = { live: "Live", scheduled: "Scheduled", draft: "Draft" };
@@ -28,7 +35,7 @@ type Draft = Omit<StudioChallenge, "updatedAt" | "builtIn" | "id"> & { id?: stri
 const EMPTY: Draft = {
   title: "",
   short: "",
-  category: "kitchen",
+  category: "In the kitchen",
   cover: "",
   time: "20 minutes",
   description: "",
@@ -124,7 +131,7 @@ export function StudioChallenges() {
                 </span>
               </div>
               <div className="ch-card-body">
-                <small>{CATEGORIES.find((k) => k.id === c.category)?.label}</small>
+                <small>{c.category}</small>
                 <strong>{c.short || c.title || "Untitled"}</strong>
                 <span>
                   {photos !== undefined ? (
@@ -177,6 +184,7 @@ function ChallengeEditor({
   const [d, setD] = useState<Draft>(initial);
   const [uploading, setUploading] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [customCat, setCustomCat] = useState(false);
   const [when, setWhen] = useState<"now" | "later">(initial.status === "scheduled" ? "later" : "now");
   const fileRef = useRef<HTMLInputElement>(null);
 
@@ -282,11 +290,37 @@ function ChallengeEditor({
             <div className="ch-field">
               <span>Where it happens</span>
               <div className="ch-pills">
-                {CATEGORIES.map((c) => (
-                  <button key={c.id} aria-pressed={d.category === c.id} onClick={() => set("category", c.id)}>
-                    {c.label}
+                {[...CATEGORIES, ...(d.category && !CATEGORIES.includes(d.category) ? [d.category] : [])].map((c) => (
+                  <button key={c} aria-pressed={!customCat && d.category === c} onClick={() => {
+                    setCustomCat(false);
+                    set("category", c);
+                  }}>
+                    {c}
                   </button>
                 ))}
+                {customCat ? (
+                  <input
+                    className="form-field ch-cat-input"
+                    autoFocus
+                    maxLength={40}
+                    placeholder="e.g. On the way to work"
+                    value={d.category}
+                    onChange={(e) => set("category", e.target.value)}
+                    onBlur={() => {
+                      if (!d.category.trim()) set("category", CATEGORIES[0]);
+                      setCustomCat(false);
+                    }}
+                    onKeyDown={(e) => e.key === "Enter" && (e.target as HTMLInputElement).blur()}
+                    aria-label="Your own place"
+                  />
+                ) : (
+                  <button className="ch-cat-add" onClick={() => {
+                    setCustomCat(true);
+                    set("category", "");
+                  }}>
+                    <Icon name="plus" /> Your own
+                  </button>
+                )}
               </div>
             </div>
             <div className="ch-field">
@@ -449,7 +483,7 @@ function ChallengeEditor({
                 <span>
                   <Icon name="clock" /> {d.time}
                 </span>
-                <span>{CATEGORIES.find((c) => c.id === d.category)?.label}</span>
+                <span>{d.category}</span>
               </div>
               {d.tiny || d.full ? (
                 <div className="ch-p-ways">

@@ -101,7 +101,7 @@ export const studioChallenges = pgTable("studio_challenges", {
   id: text("id").primaryKey(),
   title: text("title").notNull(),
   short: text("short").notNull(),
-  /** kitchen | outside | self */
+  /** 분야 이름 (자유 글, 예: "In the kitchen") */
   category: text("category").notNull().default("kitchen"),
   cover: text("cover").notNull().default(""),
   time: text("time").notNull().default(""),

@@ -12,7 +12,7 @@ import { studioSamples } from "@/lib/mock/community";
 import { studioSampleIds, studioSampleRecords } from "@/lib/mock/studio";
 import { voteOptions } from "@/lib/mock/circle";
 import { channels, sampleMessages } from "@/lib/mock/chat";
-import type { Category, ChallengeStatus, ChatMessage, PreviewState, StudioChallenge, StudioRecord, StudioStats, Submission } from "@/lib/types";
+import type { ChallengeStatus, ChatMessage, PreviewState, StudioChallenge, StudioRecord, StudioStats, Submission } from "@/lib/types";
 
 const { users, attempts, reactions, likes, votes, messages, studioChallenges } = schema;
 
@@ -239,12 +239,15 @@ export async function loadStudioStats(): Promise<StudioStats> {
 
 type StudioChallengeRow = typeof studioChallenges.$inferSelect;
 
+const LEGACY_CATEGORY: Record<string, string> = { kitchen: "In the kitchen", outside: "A little outside", self: "Just for you" };
+
 function toStudioChallenge(r: StudioChallengeRow): StudioChallenge {
   return {
     id: r.id,
     title: r.title,
     short: r.short,
-    category: (["kitchen", "outside", "self"].includes(r.category) ? r.category : "kitchen") as Category,
+    // 예전 저장분(kitchen·outside·self)은 이름으로 바꿔 보여 준다
+    category: LEGACY_CATEGORY[r.category] ?? r.category,
     cover: r.cover,
     time: r.time,
     description: r.description,
@@ -267,7 +270,7 @@ export async function loadStudioChallenges(): Promise<StudioChallenge[]> {
     id: c.id,
     title: c.title,
     short: c.short,
-    category: c.category,
+    category: c.categoryLabel,
     cover: c.cover,
     time: c.time,
     description: c.description,
@@ -287,7 +290,7 @@ const challengeInput = z.object({
   id: z.string().max(80).optional(),
   title: z.string().trim().max(120),
   short: z.string().trim().max(80),
-  category: z.enum(["kitchen", "outside", "self"]),
+  category: z.string().trim().min(1).max(40),
   cover: z.union([z.literal(""), z.string().regex(/^\/(api\/uploads|assets)\/[\w./-]+$/)]),
   time: z.string().trim().max(40),
   description: z.string().trim().max(600),

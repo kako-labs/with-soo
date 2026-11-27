@@ -155,7 +155,8 @@ export interface StudioChallenge {
   id: string;
   title: string;
   short: string;
-  category: Category;
+  /** 분야 이름 — 추천에서 고르거나 SOO가 직접 적는다 (11/27 사용자: “where it happens도 더 많을 수도 있잖아”) */
+  category: string;
   cover: string;
   time: string;
   description: string;
