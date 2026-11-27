@@ -122,11 +122,10 @@ export function StudioOverview() {
           <div className="ch-row ch-headrow" aria-hidden="true">
             <span />
             <span>Photos</span>
-            <span>Came back</span>
             <span>Waiting</span>
           </div>
           {Object.values(challenges).map((c) => {
-            const s = S.challenges[c.id] ?? { photos: 0, cameBack: 0 };
+            const s = S.challenges[c.id] ?? { photos: 0 };
             const w = perChallenge[c.id] ?? 0;
             return (
               <Link
@@ -140,12 +139,6 @@ export function StudioOverview() {
                   {c.short}
                 </span>
                 <span className="ch-num">{fmt(s.photos)}</span>
-                <span className="ch-back">
-                  <span className="meter">
-                    <span style={{ width: `${s.cameBack * 100}%` }} />
-                  </span>
-                  {Math.round(s.cameBack * 100)}%
-                </span>
                 <span className={`ch-wait${w ? " on" : ""}`}>{w}</span>
               </Link>
             );

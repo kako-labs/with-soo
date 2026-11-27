@@ -83,12 +83,12 @@ export const overviewSample = {
   /** 주별 참여 사진 수 (마지막이 이번 주) */
   photosWeekly: [198, 221, 240, 236, 268, 312],
   weeks: ["Oct 19", "Oct 26", "Nov 2", "Nov 9", "Nov 16", "Nov 23"],
-  /** 도전별 참여 사진 수·다시 해 본 비율 */
+  /** 도전별 참여 사진 수 */
   challenges: {
-    comfort: { photos: 1840, cameBack: 0.34 },
-    walk: { photos: 1215, cameBack: 0.41 },
-    note: { photos: 702, cameBack: 0.22 },
-  } as Record<string, { photos: number; cameBack: number }>,
+    comfort: { photos: 1840 },
+    walk: { photos: 1215 },
+    note: { photos: 702 },
+  } as Record<string, { photos: number }>,
   /** 다음 도전 투표 기본값 (DB 표는 여기에 더한다) */
   votes: { walk: 412, note: 287 } as Record<string, number>,
 };

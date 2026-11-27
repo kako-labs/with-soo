@@ -1,17 +1,15 @@
 "use client";
 
-// SOO 관리자 화면 · Inbox (11/27 3차).
-// 1차: 세로 나열 → 격자 + 오른쪽 패널. 2차 피드백: “너무 이렇게 있는 것도 부담스러울 거 같아.
-// 내가 원하는 건 our little moments 같은 ui야. 대신 조금 담백하게, 그리고 하나씩 잘 볼 수 있게”.
-// 지금: 팬 앱 「Our little moments」 같은 사진 벽(원래 비율, 글은 올렸을 때만) → 누르면 한 장씩 크게 보는 화면에서 note.
-import { useCallback, useEffect, useMemo, useState } from "react";
-import { createPortal } from "react-dom";
+// SOO 관리자 화면 · Inbox (11/27 4차: 겹친 카드 더미).
+// 흐름: 세로 나열(처음) → 격자+패널 → 사진 벽+크게 보기 → 사용자: “카드로 돼서 드래그할 수 있는 거 … 그 느낌으로”
+// → 「겹친 카드 더미(스와이프)」를 고름. 가운데 큰 카드 한 장, 뒤에 다음 카드가 겹쳐 보이고,
+//   끌어서 던지면 다음 장. 옆(휴대폰은 아래)에서 바로 note를 쓴다. 보내면 카드가 날아가고 다음 장.
+import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import { Icon } from "@/components/ui/Icon";
 import { useOverlay } from "@/components/ui/Overlay";
 import { usePreview } from "@/lib/preview-state";
 import { challenges } from "@/lib/mock/challenges";
-import type { StudioRecord } from "@/lib/types";
-import { ageDays, ageLabel, inboxFocus, useNow, useStudioQueue } from "./useStudioQueue";
+import { ageLabel, inboxFocus, useNow, useStudioQueue } from "./useStudioQueue";
 
 type Tab = "waiting" | "sent";
 
@@ -26,6 +24,9 @@ export const fanColor = (name: string) => COLORS[[...name].reduce((n, c) => n + 
 const challengeName = (id?: string) => (id && challenges[id]?.short) || "Challenge";
 const ago = (label: string) => (!label ? "" : label === "now" ? "just now" : `${label} ago`);
 
+/** 이만큼 끌면 카드를 던진다 (px) */
+const THROW = 110;
+
 // 화면을 떠났다 돌아와도 보던 탭·도전을 기억한다
 const memory: { tab: Tab; challenge: string } = { tab: "waiting", challenge: "all" };
 
@@ -38,11 +39,18 @@ export function StudioInbox() {
 
   const [tab, setTabState] = useState<Tab>(inboxFocus.tab ?? memory.tab);
   const [challenge, setChallengeState] = useState(inboxFocus.challenge ?? memory.challenge);
-  /** 크게 보고 있는 사진 (없으면 사진 벽) */
-  const [openId, setOpenId] = useState<string | undefined>(inboxFocus.id);
+  const [focusId] = useState(inboxFocus.id);
+  const [index, setIndex] = useState(0);
+  const [showFirst, setShowFirst] = useState(false);
+  const [draft, setDraft] = useState("");
+  const [editing, setEditing] = useState(false);
+  // 끄는 중인 거리, 던지는 중인 방향
+  const [drag, setDrag] = useState(0);
+  const [flying, setFlying] = useState<0 | 1 | -1>(0);
+  const [dragging, setDragging] = useState(false);
+  const start = useRef<{ x: number; id: number } | null>(null);
 
   useEffect(() => {
-    // Overview에서 넘겨받은 값은 한 번만 쓴다
     delete inboxFocus.id;
     delete inboxFocus.challenge;
     delete inboxFocus.tab;
@@ -59,7 +67,19 @@ export function StudioInbox() {
     // 기다리는 것은 오래 기다린 순, 보낸 것은 최근 순
     return list.sort((a, b) => (tab === "waiting" ? (a.createdAt ?? 0) - (b.createdAt ?? 0) : (b.createdAt ?? 0) - (a.createdAt ?? 0)));
   }, [all, replies, tab]);
-  const visible = useMemo(() => (challenge === "all" ? inTab : inTab.filter((r) => r.challenge === challenge)), [inTab, challenge]);
+  const deck = useMemo(() => (challenge === "all" ? inTab : inTab.filter((r) => r.challenge === challenge)), [inTab, challenge]);
+
+  // Overview에서 고른 사진이 있으면 그 카드부터
+  useEffect(() => {
+    if (!focusId || !deck.length) return;
+    const i = deck.findIndex((r) => r.id === focusId);
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- 목록이 처음 도착했을 때 한 번 맞춘다
+    if (i > 0) setIndex(i);
+  }, [focusId, deck]);
+
+  const at = Math.min(index, Math.max(0, deck.length - 1));
+  const card = deck[at];
+  const sent = card ? replies[card.id] : undefined;
 
   const waitingCount = all.filter((r) => !replies[r.id]).length;
   const sentCount = all.length - waitingCount;
@@ -69,26 +89,109 @@ export function StudioInbox() {
     return c;
   }, [inTab]);
 
+  const reset = () => {
+    setShowFirst(false);
+    setDraft("");
+    setEditing(false);
+    setDrag(0);
+  };
   const setTab = (t: Tab) => {
     setTabState(t);
-    setOpenId(undefined);
+    setIndex(0);
+    reset();
   };
+  const setChallenge = (c: string) => {
+    setChallengeState(c);
+    setIndex(0);
+    reset();
+  };
+
+  /** 카드를 던진 뒤 다음 장으로. advance=false면 (보내서 목록에서 빠지는 경우) 자리 그대로 */
+  const throwCard = useCallback(
+    (dir: 1 | -1, advance: boolean) => {
+      setFlying(dir);
+      window.setTimeout(() => {
+        setFlying(0);
+        setDrag(0);
+        setShowFirst(false);
+        setDraft("");
+        setEditing(false);
+        if (advance) setIndex((i) => i + 1);
+      }, 260);
+    },
+    [],
+  );
+  const next = useCallback(() => {
+    if (at < deck.length - 1) throwCard(-1, true);
+  }, [at, deck.length, throwCard]);
+  const prev = useCallback(() => {
+    if (at > 0) {
+      setIndex(at - 1);
+      reset();
+    }
+  }, [at]);
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.target as HTMLElement)?.tagName === "TEXTAREA") return;
+      if (e.key === "ArrowRight") next();
+      if (e.key === "ArrowLeft") prev();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [next, prev]);
+
+  // 끌기
+  const onDown = (e: ReactPointerEvent) => {
+    if ((e.target as HTMLElement).closest("button")) return;
+    start.current = { x: e.clientX, id: e.pointerId };
+    setDragging(true);
+    (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+  };
+  const onMove = (e: ReactPointerEvent) => {
+    if (start.current?.id === e.pointerId) setDrag(e.clientX - start.current.x);
+  };
+  const onUp = () => {
+    if (!start.current) return;
+    start.current = null;
+    setDragging(false);
+    if (Math.abs(drag) > THROW && at < deck.length - 1) throwCard(drag > 0 ? 1 : -1, true);
+    else setDrag(0);
+  };
+
+  const text = draft || (editing ? sent ?? "" : "");
+  const send = async () => {
+    if (!card) return;
+    if (!text.trim()) {
+      document.getElementById("creator-reply")?.focus();
+      return;
+    }
+    if (!(await reply(card.id, text.trim()))) {
+      toast("The note could not be sent. Please try again.");
+      return;
+    }
+    const name = card.author;
+    if (tab === "waiting") {
+      // 보낸 카드는 오른쪽으로 날아가고 목록에서 빠진다 → 같은 자리에 다음 카드
+      throwCard(1, false);
+      window.setTimeout(() => markSent(card.id, text.trim()), 260);
+    } else {
+      markSent(card.id, text.trim());
+      setEditing(false);
+      setDraft("");
+    }
+    toast(`Note sent to ${name}.`);
+  };
+
+  const stack = deck.slice(at, at + 3);
 
   return (
     <div className="inbox-page">
       <header className="inbox-head">
-        <div>
-          <h1>
-            Moments <em>for you.</em>
-          </h1>
-          <p>{queue ? (waitingCount ? `${waitingCount} fans are waiting to hear from you.` : "You’re all caught up.") : " "}</p>
-        </div>
-        {tab === "waiting" && visible.length ? (
-          <button className="btn btn-primary inbox-start" onClick={() => setOpenId(visible[0].id)}>
-            <Icon name="heart" />
-            Answer one by one
-          </button>
-        ) : null}
+        <h1>
+          Moments <em>for you.</em>
+        </h1>
+        <p>{queue ? (waitingCount ? `${waitingCount} fans are waiting to hear from you.` : "You’re all caught up.") : " "}</p>
       </header>
 
       <div className="inbox-bar">
@@ -101,11 +204,11 @@ export function StudioInbox() {
           </button>
         </div>
         <div className="inbox-filters" aria-label="Challenge">
-          <button aria-pressed={challenge === "all"} onClick={() => setChallengeState("all")}>
+          <button aria-pressed={challenge === "all"} onClick={() => setChallenge("all")}>
             Everything
           </button>
           {Object.values(challenges).map((c) => (
-            <button key={c.id} aria-pressed={challenge === c.id} onClick={() => setChallengeState(c.id)}>
+            <button key={c.id} aria-pressed={challenge === c.id} onClick={() => setChallenge(c.id)}>
               <img src={c.cover} alt="" />
               {c.short} <span>{challengeCounts[c.id] ?? 0}</span>
             </button>
@@ -114,247 +217,140 @@ export function StudioInbox() {
       </div>
 
       {!queue ? <p className="inbox-empty">Loading…</p> : null}
-      {queue && !visible.length ? (
+      {queue && !card ? (
         <div className="inbox-empty">
           <Icon name={tab === "waiting" ? "check" : "message"} />
-          <p>{tab === "waiting" ? "All caught up." : "No notes sent yet."}</p>
+          <p>{tab === "waiting" ? "All caught up. Every fan has heard from you." : "No notes sent yet."}</p>
         </div>
       ) : null}
 
-      <div className="studio-wall">
-        {visible.map((r) => {
-          const age = ageLabel(r.createdAt, now);
-          const sent = !!replies[r.id];
-          return (
-            <figure key={r.id} className="studio-wall-tile">
-              <button
-                className="studio-wall-open"
-                style={r.ratio ? { aspectRatio: `1 / ${r.ratio}` } : undefined}
-                onClick={() => setOpenId(r.id)}
-                aria-label={`Open ${r.author}’s moment, ${challengeName(r.challenge)}`}
-              >
-                <img src={r.image} alt="" loading="lazy" />
+      {card ? (
+        <div className="deck-layout">
+          <section className="deck-area" aria-label="Moments">
+            <div className="deck">
+              {stack
+                .map((r, depth) => {
+                  const top = depth === 0;
+                  const dx = top ? (flying ? flying * 700 : drag) : 0;
+                  const pull = Math.min(Math.abs(drag) / THROW, 1);
+                  const style = top
+                    ? {
+                        transform: `translateX(${dx}px) rotate(${dx / 22}deg)`,
+                        transition: dragging ? "none" : "transform .26s ease, opacity .26s",
+                        opacity: flying ? 0 : 1,
+                      }
+                    : {
+                        // 위 카드를 끌수록 뒤 카드가 앞으로 나온다
+                        transform: `translateY(${(depth - pull) * 16}px) scale(${1 - (depth - pull) * 0.05})`,
+                      };
+                  return (
+                    <article
+                      key={r.id}
+                      className={`deck-card${top ? " top" : ""}`}
+                      style={{ ...style, zIndex: 3 - depth }}
+                      aria-hidden={!top}
+                      onPointerDown={top ? onDown : undefined}
+                      onPointerMove={top ? onMove : undefined}
+                      onPointerUp={top ? onUp : undefined}
+                      onPointerCancel={top ? onUp : undefined}
+                    >
+                      <div className="deck-photo">
+                        <img src={top && showFirst && r.firstImage ? r.firstImage : r.image} alt={top ? `${r.author}’s photo` : ""} draggable={false} />
+                        {top && r.changed && r.firstImage ? (
+                          <div className="deck-switch" role="tablist" aria-label="Attempt">
+                            <button role="tab" aria-selected={showFirst} onClick={() => setShowFirst(true)}>
+                              First try
+                            </button>
+                            <button role="tab" aria-selected={!showFirst} onClick={() => setShowFirst(false)}>
+                              Now
+                            </button>
+                          </div>
+                        ) : null}
+                        {top && drag !== 0 ? <span className="deck-hint" style={{ opacity: pull }}>Later</span> : null}
+                      </div>
+                      <div className="deck-info">
+                        <div className="deck-who">
+                          <span className={`avatar ${fanColor(r.author)}`}>{r.author.slice(0, 1)}</span>
+                          <div>
+                            <strong>{r.author}</strong>
+                            <small>
+                              {challengeName(r.challenge)} · {ago(ageLabel(r.createdAt, now))}
+                            </small>
+                          </div>
+                          {r.visibility === "private" ? (
+                            <span className="deck-private" title="Shared just with you">
+                              <Icon name="lock" />
+                            </span>
+                          ) : null}
+                        </div>
+                        <p className="deck-words">{top && showFirst && r.firstNote ? r.firstNote : r.note || "A little moment, kept."}</p>
+                      </div>
+                    </article>
+                  );
+                })
+                .reverse()}
+            </div>
+            <div className="deck-nav">
+              <button onClick={prev} disabled={at === 0} aria-label="Previous moment">
+                ←
               </button>
-              {sent ? (
-                <span className="wall-mark sent" title="Note sent">
-                  <Icon name="check" />
-                </span>
-              ) : ageDays(r.createdAt, now) >= 5 ? (
-                <span className="wall-mark old" title={`Waiting ${age}`} />
-              ) : null}
-              <figcaption>
-                <span className={`avatar ${fanColor(r.author)}`}>{r.author.slice(0, 1)}</span>
-                <span>
-                  <strong>{r.author}</strong>
-                  <small>{r.note || challengeName(r.challenge)}</small>
-                </span>
-                <em>{age}</em>
-              </figcaption>
-            </figure>
-          );
-        })}
-      </div>
-
-      {openId ? (
-        <MomentView
-          list={visible}
-          startId={openId}
-          tab={tab}
-          replies={replies}
-          now={now}
-          onClose={() => setOpenId(undefined)}
-          onSend={async (r, text) => {
-            if (!(await reply(r.id, text))) {
-              toast("The note could not be sent. Please try again.");
-              return false;
-            }
-            markSent(r.id, text);
-            toast(`Note sent to ${r.author}.`);
-            return true;
-          }}
-        />
-      ) : null}
-    </div>
-  );
-}
-
-/** 한 장씩 크게 보기: 사진이 주인공, 오른쪽(휴대폰은 아래)에 팬의 말과 note */
-function MomentView({
-  list: initial,
-  startId,
-  tab,
-  replies,
-  now,
-  onClose,
-  onSend,
-}: {
-  list: StudioRecord[];
-  startId: string;
-  tab: Tab;
-  replies: Record<string, string>;
-  now: number;
-  onClose: () => void;
-  onSend: (r: StudioRecord, text: string) => Promise<boolean>;
-}) {
-  // 연 순간의 목록을 고정한다 (보낸 사진이 목록에서 빠져도 앞뒤 이동이 흔들리지 않게)
-  const [list] = useState(initial);
-  const [index, setIndex] = useState(() => Math.max(0, initial.findIndex((r) => r.id === startId)));
-  const [showFirst, setShowFirst] = useState(false);
-  const [draft, setDraft] = useState("");
-  const [editing, setEditing] = useState(false);
-  const r = list[index];
-  const sent = r ? replies[r.id] : undefined;
-
-  const go = useCallback(
-    (d: number) => {
-      const next = index + d;
-      if (next < 0 || next >= list.length) return;
-      setIndex(next);
-      setShowFirst(false);
-      setDraft("");
-      setEditing(false);
-    },
-    [index, list.length],
-  );
-
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
-      if ((e.target as HTMLElement)?.tagName === "TEXTAREA") return;
-      if (e.key === "ArrowRight") go(1);
-      if (e.key === "ArrowLeft") go(-1);
-    };
-    window.addEventListener("keydown", onKey);
-    document.body.style.overflow = "hidden";
-    return () => {
-      window.removeEventListener("keydown", onKey);
-      document.body.style.overflow = "";
-    };
-  }, [go, onClose]);
-
-  if (!r) return null;
-
-  const text = draft || (editing ? sent ?? "" : "");
-  const send = async () => {
-    if (!text.trim()) {
-      document.getElementById("creator-reply")?.focus();
-      return;
-    }
-    if (!(await onSend(r, text.trim()))) return;
-    setDraft("");
-    setEditing(false);
-    // 답장하는 중이면 다음 사진으로
-    if (tab === "waiting" && index < list.length - 1) go(1);
-    else if (tab === "waiting") onClose();
-  };
-
-  const stage = showFirst && r.firstImage ? r.firstImage : r.image;
-  const composing = !sent || editing;
-
-  return createPortal(
-    <div className="moment-view" role="dialog" aria-modal="true" aria-label={`${r.author}’s moment`}>
-      <div className="moment-top">
-        <button className="moment-close" onClick={onClose} aria-label="Close">
-          <Icon name="close" />
-        </button>
-        <span className="moment-count">
-          {index + 1} <small>/ {list.length}</small>
-        </span>
-        <div className="moment-nav">
-          <button onClick={() => go(-1)} disabled={index === 0} aria-label="Previous moment">
-            ←
-          </button>
-          <button onClick={() => go(1)} disabled={index === list.length - 1} aria-label="Next moment">
-            →
-          </button>
-        </div>
-      </div>
-
-      <div className="moment-body" key={r.id}>
-        <div className="moment-stage">
-          <img src={stage} alt={`${r.author}’s ${showFirst ? "first try" : "photo"}`} />
-          {r.changed && r.firstImage ? (
-            <div className="moment-switch" role="tablist" aria-label="Attempt">
-              <button role="tab" aria-selected={showFirst} onClick={() => setShowFirst(true)}>
-                <img src={r.firstImage} alt="" />
-                <span>
-                  First try <small>{r.firstDay}</small>
-                </span>
-              </button>
-              <button role="tab" aria-selected={!showFirst} onClick={() => setShowFirst(false)}>
-                <img src={r.image} alt="" />
-                <span>
-                  Now <small>{r.day}</small>
-                </span>
+              <span>
+                {at + 1} <small>/ {deck.length}</small>
+              </span>
+              <button onClick={next} disabled={at >= deck.length - 1} aria-label="Next moment">
+                →
               </button>
             </div>
-          ) : null}
-        </div>
+          </section>
 
-        <aside className="moment-side">
-          <div className="moment-who">
-            <span className={`avatar ${fanColor(r.author)}`}>{r.author.slice(0, 1)}</span>
-            <div>
-              <strong>{r.author}</strong>
-              <small>
-                {challengeName(r.challenge)} · {ago(ageLabel(r.createdAt, now))}
-              </small>
-            </div>
-          </div>
-
-          <blockquote className="moment-words">{showFirst && r.firstNote ? r.firstNote : r.note || "A little moment, kept."}</blockquote>
-          <div className="moment-tags">
-            <span>{r.changed ? "Came back" : "First try"}</span>
-            <span>
-              <Icon name={r.visibility === "private" ? "lock" : "people"} />
-              {r.visibility === "private" ? "Just for you" : "Shared"}
-            </span>
-          </div>
-
-          {composing ? (
-            <div className="moment-compose">
-              <div className="quick-notes" aria-label="Quick notes">
-                {QUICK_NOTES.map((q) => (
-                  <button key={q} onClick={() => setDraft(q)}>
-                    {q}
+          <aside className="deck-side" aria-label={`Note to ${card.author}`}>
+            {!sent || editing ? (
+              <>
+                <h2>
+                  A note to <em>{card.author}</em>
+                </h2>
+                <div className="quick-notes" aria-label="Quick notes">
+                  {QUICK_NOTES.map((q) => (
+                    <button key={q} onClick={() => setDraft(q)}>
+                      {q}
+                    </button>
+                  ))}
+                </div>
+                <textarea
+                  className="form-field"
+                  id="creator-reply"
+                  aria-label={`Note to ${card.author}`}
+                  maxLength={600}
+                  placeholder="In your own words…"
+                  value={text}
+                  onChange={(e) => setDraft(e.target.value)}
+                />
+                <div className="compose-actions">
+                  {tab === "waiting" && at < deck.length - 1 ? (
+                    <button className="text-button" onClick={next}>
+                      Later
+                    </button>
+                  ) : null}
+                  <button className="btn btn-primary" onClick={send}>
+                    <Icon name="heart" />
+                    {sent ? "Update note" : "Send note"}
                   </button>
-                ))}
-              </div>
-              <textarea
-                className="form-field"
-                id="creator-reply"
-                aria-label={`Note to ${r.author}`}
-                maxLength={600}
-                placeholder={`A little note to ${r.author}…`}
-                value={text}
-                onChange={(e) => setDraft(e.target.value)}
-              />
-              <div className="compose-actions">
-                {tab === "waiting" && index < list.length - 1 ? (
-                  <button className="text-button" onClick={() => go(1)}>
-                    Later
-                  </button>
-                ) : null}
-                <button className="btn btn-primary" onClick={send}>
-                  <Icon name="heart" />
-                  {sent ? "Update note" : "Send note"}
+                </div>
+              </>
+            ) : (
+              <div className="moment-sent">
+                <span>
+                  <Icon name="heart" /> Your note to {card.author}
+                </span>
+                <p>{sent}</p>
+                <button className="text-button" onClick={() => setEditing(true)}>
+                  Edit
                 </button>
               </div>
-            </div>
-          ) : (
-            <div className="moment-sent">
-              <span>
-                <Icon name="heart" /> Your note
-              </span>
-              <p>{sent}</p>
-              <button className="text-button" onClick={() => setEditing(true)}>
-                Edit
-              </button>
-            </div>
-          )}
-        </aside>
-      </div>
-    </div>,
-    document.body,
+            )}
+          </aside>
+        </div>
+      ) : null}
+    </div>
   );
 }
