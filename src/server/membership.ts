@@ -21,18 +21,27 @@ export async function isMember(userId: string, now = new Date()): Promise<boolea
   return (await membersAmong([userId], now)).has(userId);
 }
 
-/** Applies one payment webhook event to `subscriptions`, once per event id. Older events never overwrite newer state. */
+/**
+ * Applies one payment webhook event to `subscriptions`. The event id is recorded only after the
+ * change succeeds, so a failure is retried by the provider; applying twice is harmless (upsert by
+ * subscription id, older events never overwrite newer state).
+ */
 export async function applyPaymentEvent(event: PaymentEvent): Promise<"applied" | "duplicate"> {
   const db = getDb();
   const { paymentEvents } = schema;
-  const [fresh] = await db.insert(paymentEvents).values({ id: event.id, type: event.type })
-    .onConflictDoNothing({ target: paymentEvents.id }).returning();
-  if (!fresh) return "duplicate";
-  if (!event.subscriptionId) return "applied";
+  if ((await db.select({ id: paymentEvents.id }).from(paymentEvents).where(eq(paymentEvents.id, event.id))).length) return "duplicate";
+  await applyToSubscription(event);
+  await db.insert(paymentEvents).values({ id: event.id, type: event.type }).onConflictDoNothing({ target: paymentEvents.id });
+  return "applied";
+}
+
+async function applyToSubscription(event: PaymentEvent): Promise<void> {
+  const db = getDb();
+  if (!event.subscriptionId) return;
 
   const [current] = await db.select().from(subscriptions).where(eq(subscriptions.providerSubscriptionId, event.subscriptionId));
   if (!current) {
-    if (!event.userId) return "applied";
+    if (!event.userId) return;
     // checkout.session.completed has no period yet: assume one month until the subscription event refines it.
     const periodEnd = event.currentPeriodEnd ?? new Date(event.createdAt.getTime() + 31 * 86_400_000);
     await db.insert(subscriptions).values({
@@ -41,7 +50,7 @@ export async function applyPaymentEvent(event: PaymentEvent): Promise<"applied" 
       status: event.status ?? "incomplete", currentPeriodEnd: periodEnd, cancelAtPeriodEnd: event.cancelAtPeriodEnd,
       createdAt: event.createdAt, updatedAt: event.createdAt,
     }).onConflictDoNothing();
-    return "applied";
+    return;
   }
   const patch: Partial<typeof subscriptions.$inferInsert> = {};
   if (!current.providerCustomerId && event.customerId) patch.providerCustomerId = event.customerId;
@@ -52,7 +61,6 @@ export async function applyPaymentEvent(event: PaymentEvent): Promise<"applied" 
     patch.updatedAt = event.createdAt;
   }
   if (Object.keys(patch).length) await db.update(subscriptions).set(patch).where(eq(subscriptions.id, current.id));
-  return "applied";
 }
 
 /** Ends a demo subscription immediately (guests and samples never go through a provider). */

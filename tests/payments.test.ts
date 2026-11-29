@@ -47,7 +47,7 @@ const subscription = (status: string, extra: Record<string, unknown> = {}) => ({
   id: "sub_1", object: "subscription", customer: "cus_1", status, cancel_at_period_end: false,
   metadata: { userId: "fan" }, items: { data: [{ current_period_end: later(30) }] }, ...extra,
 });
-const checkoutDone = { id: "cs_1", object: "checkout.session", mode: "subscription", client_reference_id: "fan", customer: "cus_1", subscription: "sub_1" };
+const checkoutDone = { id: "cs_1", object: "checkout.session", mode: "subscription", payment_status: "paid", client_reference_id: "fan", customer: "cus_1", subscription: "sub_1" };
 
 test("checkout.session.completed makes the fan a member", async () => {
   expect(await isMember("fan")).toBe(false);
@@ -127,4 +127,20 @@ test("the real provider builds a subscription checkout for the viewer", async ()
     mode: "subscription", client_reference_id: "fan", line_items: [{ price: "price_123", quantity: 1 }],
     subscription_data: { metadata: { userId: "fan" } }, success_url: "https://with-soo.netlify.app/circle?joined=1",
   }));
+});
+
+test("an unpaid checkout does not grant membership", async () => {
+  await deliver(event("checkout.session.completed", { ...checkoutDone, payment_status: "unpaid" }));
+  expect(await isMember("fan")).toBe(false);
+  await deliver(event("checkout.session.completed", { ...checkoutDone, id: "cs_2", payment_status: "paid" }));
+  expect(await isMember("fan")).toBe(true);
+});
+
+test("an event that fails to apply is processed again when the provider retries it", async () => {
+  const evt = event("checkout.session.completed", { ...checkoutDone, client_reference_id: "late-user", payment_status: "paid" });
+  await expect(deliver(evt)).rejects.toThrow();
+  expect(await harness.db.select().from(schema.paymentEvents)).toHaveLength(0);
+  await harness.db.insert(schema.users).values({ id: "late-user", kind: "real", role: "fan", name: "Late", identityId: "i-late" });
+  expect((await deliver(evt)).status).toBe(200);
+  expect(await isMember("late-user")).toBe(true);
 });

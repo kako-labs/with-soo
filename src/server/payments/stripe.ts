@@ -60,8 +60,10 @@ export class StripeProvider implements PaymentProvider {
     switch (event.type) {
       case "checkout.session.completed": {
         if (object.mode !== "subscription") return null;
+        // Only a settled checkout turns membership on; anything else waits for the subscription events.
+        const paid = object.payment_status === "paid" || object.payment_status === "no_payment_required";
         return { ...base, userId: (object.client_reference_id as string | null) ?? null, customerId: idOf(object.customer),
-          subscriptionId: idOf(object.subscription), status: "active", currentPeriodEnd: null };
+          subscriptionId: idOf(object.subscription), status: paid ? "active" : null, currentPeriodEnd: null };
       }
       case "customer.subscription.created":
       case "customer.subscription.updated":
