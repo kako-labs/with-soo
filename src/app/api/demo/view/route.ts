@@ -1,8 +1,5 @@
 // POST /api/demo/view (form or JSON { as: "fan" | "creator" }): switch sides inside the same demo.
-import { NextResponse } from "next/server";
-
-/** Relative redirect: correct behind the Netlify proxy and in local `netlify dev`. */
-const seeOther = (path: string) => new NextResponse(null, { status: 303, headers: { Location: path } });
+import { seeOther } from "@/app/api/see-other";
 import { getViewer } from "@/server/auth";
 import { DEMO_COOKIE, demoCookieOptions, signDemoCookie } from "@/server/session";
 
