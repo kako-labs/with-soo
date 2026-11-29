@@ -4,9 +4,9 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { usePathname } from "next/navigation";
 import { LatestRead } from "./latest-read";
 import type { PreviewState, Submission } from "@/lib/types";
-import { addAttempt, castVote, joinCircle, leaveCircle, loadState, sendReply, sessionStatus, toggleLike } from "@/server/actions";
-import { completeIdentityCallback, refreshIdentity } from "@/lib/identity-client";
-import { withSessionRetry, type SessionControls } from "@/lib/session-retry";
+import { addAttempt, castVote, joinCircle, leaveCircle, loadState, sendReply, toggleLike } from "@/server/actions";
+import { completeIdentityCallback, startIdentitySession } from "@/lib/identity-client";
+import { guarded } from "@/lib/session-guard";
 
 export const defaultPreviewState = (): PreviewState => ({
   challenges: [],
@@ -46,14 +46,7 @@ const PUBLIC_PATHS = ["/login"];
 /** Re-read on window focus at most this often (each read wakes the database). */
 const FOCUS_REFRESH_MS = 60_000;
 
-const session: SessionControls = {
-  refresh: refreshIdentity,
-  isSignedIn: async () => (await sessionStatus()).signedIn,
-  // Full reload so no stale signed-in state survives.
-  // eslint-disable-next-line @next/next/no-location-assign-relative-destination
-  signIn: () => window.location.assign("/login"),
-};
-const guarded = <T,>(run: () => Promise<T>) => withSessionRetry(run, session);
+
 const follow = (result: { redirect: string | null }) => {
   if (result.redirect) window.location.assign(result.redirect);
 };
@@ -89,6 +82,8 @@ export function PreviewStateProvider({ children }: { children: ReactNode }) {
         window.location.replace("/");
         return;
       }
+      // Schedules the automatic refresh of the 1-hour Identity token (no-op for demo visitors).
+      await startIdentitySession();
       if (!cancelled) void refresh();
     })();
     const onFocus = () => {

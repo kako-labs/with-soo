@@ -10,6 +10,7 @@ import { Icon } from "@/components/ui/Icon";
 import { useOverlay } from "@/components/ui/Overlay";
 import { prepareImage, uploadImage } from "@/components/compose/prepareImage";
 import { deleteStudioChallenge, saveStudioChallenge } from "@/server/actions";
+import { guarded } from "@/lib/session-guard";
 import { isCalendarDate, isChallengeAvailable, koreanDate } from "@/lib/challenge-catalog";
 import { usePreview } from "@/lib/preview-state";
 import type { ChallengeStatus, StudioChallenge } from "@/lib/types";
@@ -249,7 +250,7 @@ function ChallengeEditor({
         startsOn: status === "live" ? "" : d.startsOn,
         ingredients: d.ingredients.filter((i) => i.name.trim()).map((i) => ({ name: i.name, link: i.link || "" })),
         steps: d.steps.map((s) => s.trim()).filter(Boolean),
-      }, saveStudioChallenge, (recovered) => {
+      }, (input) => guarded(() => saveStudioChallenge(input)), (recovered) => {
         setPersisted(recovered);
         set("id", recovered.id);
       });
@@ -262,7 +263,7 @@ function ChallengeEditor({
     const id = d.id;
     if (!id) return;
     void run("delete", async () => {
-      await deleteStudioChallenge(id);
+      await guarded(() => deleteStudioChallenge(id));
       toast("Challenge removed.");
       onDeleted(id);
     }, "The challenge could not be removed. Please try again.");

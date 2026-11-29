@@ -3,11 +3,12 @@
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { usePathname } from "next/navigation";
 import { loadCreatorQueue, loadStudioChallenges, loadStudioStats } from "@/server/actions";
+import { guarded } from "@/lib/session-guard";
 import { createStudioResource } from "./studio-resource";
 
-const queueResource = createStudioResource(loadCreatorQueue);
-const challengesResource = createStudioResource(loadStudioChallenges);
-const statsResource = createStudioResource(loadStudioStats);
+const queueResource = createStudioResource(() => guarded(loadCreatorQueue));
+const challengesResource = createStudioResource(() => guarded(loadStudioChallenges));
+const statsResource = createStudioResource(() => guarded(loadStudioStats));
 
 function useStudioResource<T>(resource: ReturnType<typeof createStudioResource<T>>) {
   const pathname = usePathname();

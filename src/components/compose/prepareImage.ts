@@ -1,4 +1,6 @@
 // 올리기 전에 사진을 줄인다 — 긴 변 1280px 이하 JPEG(품질 0.78).
+import { fetchWithSession } from "@/lib/session-guard";
+
 export async function prepareImage(file: File): Promise<Blob> {
   const url = URL.createObjectURL(file);
   try {
@@ -29,7 +31,7 @@ export async function prepareImage(file: File): Promise<Blob> {
 export async function uploadImage(blob: Blob): Promise<string> {
   const form = new FormData();
   form.append("file", blob, "moment.jpg");
-  const res = await fetch("/api/uploads", { method: "POST", body: form });
+  const res = await fetchWithSession("/api/uploads", { method: "POST", body: form });
   const body = (await res.json().catch(() => ({}))) as { url?: string; error?: string };
   if (!res.ok || !body.url) throw Error(body.error || "Upload failed");
   return body.url;

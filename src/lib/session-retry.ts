@@ -21,3 +21,11 @@ export async function withSessionRetry<T>(run: () => Promise<T>, session: Sessio
     throw error;
   }
 }
+
+/** For plain fetches (photo upload): a 401 is retried once after refreshing the session. */
+export async function retryFetchOnce(doFetch: () => Promise<Response>, refresh: () => Promise<unknown>): Promise<Response> {
+  const first = await doFetch();
+  if (first.status !== 401) return first;
+  await refresh().catch(() => {});
+  return doFetch();
+}
