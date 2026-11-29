@@ -8,7 +8,7 @@ import { usePathname } from "next/navigation";
 import { useEffect, type ReactNode } from "react";
 import { Flower, Icon, type IconName } from "@/components/ui/Icon";
 import { PreviewStatus } from "./PreviewStatus";
-import { DemoBanner, DemoSwitch, SignOutButton } from "./DemoControls";
+import { DemoBanner, DemoSwitch, HeaderAccount, SignOutButton } from "./DemoControls";
 import { usePreview } from "@/lib/preview-state";
 import { useOpenNotifications } from "@/components/global/useOpenNotifications";
 import { ROUTES, routeKeyFromPath, type RouteKey } from "@/components/shell/routes";
@@ -86,7 +86,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             {ROUTES[current].breadcrumb}
           </div>
           <div className="topbar-actions">
-            <Link className="header-sign-in" href="/login">Sign in</Link>
+            <HeaderAccount />
             <button className="icon-button notification-button" disabled={!hydrated} onClick={openNotifications} aria-label="Open notifications">
               <Icon name="bell" />
               {hasNote ? <span className="notification-dot" /> : null}
