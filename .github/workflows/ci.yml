@@ -61,4 +61,7 @@ jobs:
       - name: Deep health (database and Blobs)
         env:
           HEALTH_TOKEN: ${{ secrets.HEALTH_TOKEN }}
-        run: curl --fail --silent --show-error -H "x-health-token: $HEALTH_TOKEN" "$SITE_URL/api/health?deep=1"
+        run: >-
+          curl --fail --silent --show-error
+          -H "x-health-token: $HEALTH_TOKEN"
+          "$SITE_URL/api/health?deep=1"
