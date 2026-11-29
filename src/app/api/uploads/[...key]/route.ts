@@ -7,7 +7,7 @@ const notFound = () => new Response("Not found", { status: 404 });
 
 export async function GET(_req: Request, ctx: { params: Promise<{ key: string[] }> }) {
   const key = (await ctx.params).key.join("/");
-  const access = await imageAccess(await getViewer(), key);
+  const access = await imageAccess(getViewer, key);
   if (!access) return notFound();
   const image = await readImage(key);
   if (!image) return notFound();
