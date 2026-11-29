@@ -33,9 +33,10 @@ export async function sessionStatus(): Promise<{ signedIn: boolean }> {
   return { signedIn: !!(await getViewer()) };
 }
 
-/** Everything the fan screens need, loaded once when the app opens. */
-export async function loadState(): Promise<PreviewState> {
-  return loadStateFor(await currentUser());
+/** Everything the fan screens need, loaded once when the app opens. Null when signed out (not an error). */
+export async function loadState(): Promise<PreviewState | null> {
+  const viewer = await getViewer();
+  return viewer ? loadStateFor(viewer) : null;
 }
 
 export async function loadCreatorQueue(): Promise<{ records: StudioRecord[]; replies: Record<string, string> }> {

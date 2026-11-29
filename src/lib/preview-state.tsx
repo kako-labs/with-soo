@@ -68,7 +68,12 @@ export function PreviewStateProvider({ children }: { children: ReactNode }) {
   const pending = useRef(new Set<string>());
 
   const lastRead = useRef(0);
-  const refresh = useCallback(() => reads.run(() => guarded(loadState), (next) => {
+  const refresh = useCallback(() => reads.run(() => guarded(async () => {
+    const next = await loadState();
+    // Signed out: let withSessionRetry refresh an expired Identity session once, then go to /login.
+    if (!next) throw new Error("Not signed in");
+    return next;
+  }), (next) => {
     lastRead.current = Date.now();
     setState(next);
     setHydrated(true);

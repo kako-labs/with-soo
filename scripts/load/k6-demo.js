@@ -26,7 +26,7 @@ export function setup() {
   return { cookie: cookie ? `withsoo_demo=${cookie}` : "" };
 }
 
-export default function (data) {
+export default function browse(data) {
   const headers = { cookie: data.cookie };
   check(http.get(`${BASE}/`, { headers }), { "today 200": (r) => r.status === 200 });
   check(http.get(`${BASE}/together`, { headers }), { "wall 200": (r) => r.status === 200 });
