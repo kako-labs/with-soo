@@ -16,7 +16,11 @@ function GoogleMark() {
 }
 
 /** Presentation only: no session, cookies, account creation or provider SDK. */
-export function SocialLogin({ onSignIn }: { onSignIn?: SocialSignIn }) {
+const NOTICES = {
+  busy: "Too many demos were started from your network just now. Try again in a little while, or continue with Google.",
+} as const;
+
+export function SocialLogin({ onSignIn, notice: initialNotice }: { onSignIn?: SocialSignIn; notice?: keyof typeof NOTICES }) {
   const [pending, setPending] = useState(false);
   const [notice, setNotice] = useState("");
   async function signIn() {
@@ -54,7 +58,7 @@ export function SocialLogin({ onSignIn }: { onSignIn?: SocialSignIn }) {
             <GoogleMark /><span>{pending ? "Opening Google…" : "Continue with Google"}</span>
           </button>
           <p className="login-account-note">Sign in or create an account with Google.</p>
-          <p id="login-notice" className="login-notice" role="status" aria-live="polite">{notice}</p>
+          <p id="login-notice" className="login-notice" role="status" aria-live="polite">{notice || (initialNotice ? NOTICES[initialNotice] : "")}</p>
           <form method="post" action="/api/demo">
             <button type="submit" className="login-explore">Try the demo, no account needed <span aria-hidden="true">→</span></button>
           </form>

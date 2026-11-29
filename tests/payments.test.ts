@@ -98,7 +98,7 @@ test("a guest leaving a demo subscription and joining again gets a Checkout URL"
   await db.insert(schema.users).values({ id: "g", kind: "guest", role: "fan", name: "Guest", sandboxId: "sb" });
   await db.insert(schema.subscriptions).values({ id: "s-g", userId: "g", planId: "circle-monthly", provider: "demo", status: "active", currentPeriodEnd: new Date(Date.now() + 86_400_000) });
   const createCheckout = vi.fn(async () => "https://checkout.stripe.test/c/1");
-  setPaymentProviderForTests({ createCheckout, createPortal: vi.fn(), parseWebhook: vi.fn() });
+  setPaymentProviderForTests({ createCheckout, createPortal: vi.fn(), parseWebhook: vi.fn(), cancelSubscription: vi.fn() });
   session.viewer = { id: "g", name: "Guest", role: "fan", kind: "guest", sandboxId: "sb" };
   expect(await actions.joinCircle()).toEqual({ redirect: null });
   expect(await actions.leaveCircle()).toEqual({ redirect: null });
@@ -110,7 +110,7 @@ test("a guest leaving a demo subscription and joining again gets a Checkout URL"
 test("a Stripe member leaving is sent to the billing portal", async () => {
   await deliver(event("checkout.session.completed", checkoutDone));
   const createPortal = vi.fn(async () => "https://billing.stripe.test/p/1");
-  setPaymentProviderForTests({ createCheckout: vi.fn(), createPortal, parseWebhook: vi.fn() });
+  setPaymentProviderForTests({ createCheckout: vi.fn(), createPortal, parseWebhook: vi.fn(), cancelSubscription: vi.fn() });
   session.viewer = { id: "fan", name: "Fan", role: "fan", kind: "real", sandboxId: null };
   expect(await actions.leaveCircle()).toEqual({ redirect: "https://billing.stripe.test/p/1" });
   expect(createPortal).toHaveBeenCalledWith("fan");
@@ -137,10 +137,18 @@ test("an unpaid checkout does not grant membership", async () => {
 });
 
 test("an event that fails to apply is processed again when the provider retries it", async () => {
-  const evt = event("checkout.session.completed", { ...checkoutDone, client_reference_id: "late-user", payment_status: "paid" });
+  const evt = event("checkout.session.completed", checkoutDone);
+  const insert = vi.spyOn(harness.db, "insert").mockImplementationOnce(() => { throw new Error("database unavailable"); });
   await expect(deliver(evt)).rejects.toThrow();
+  insert.mockRestore();
   expect(await harness.db.select().from(schema.paymentEvents)).toHaveLength(0);
-  await harness.db.insert(schema.users).values({ id: "late-user", kind: "real", role: "fan", name: "Late", identityId: "i-late" });
   expect((await deliver(evt)).status).toBe(200);
-  expect(await isMember("late-user")).toBe(true);
+  expect(await isMember("fan")).toBe(true);
+});
+
+test("an event for a user who no longer exists is acknowledged and skipped", async () => {
+  const res = await deliver(event("customer.subscription.updated", subscription("active", { id: "sub_gone", metadata: { userId: "deleted-guest" } })));
+  expect(res.status).toBe(200);
+  expect(await harness.db.select().from(schema.subscriptions).where(eq(schema.subscriptions.providerSubscriptionId, "sub_gone"))).toHaveLength(0);
+  expect(await harness.db.select().from(schema.paymentEvents)).toHaveLength(1);
 });

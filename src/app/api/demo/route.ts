@@ -16,9 +16,8 @@ export async function POST(req: Request) {
   const home = seeOther("/");
   const current = await getViewer();
   if (current?.kind === "guest") return home;
-  if (!(await hit(`demo:${clientIp(req)}`, 5, 3600))) {
-    return Response.json({ error: "Too many demos from this network. Try again in an hour." }, { status: 429 });
-  }
+  // Many judges may share one office network: 20 starts per hour per IP, and a friendly page when exceeded.
+  if (!(await hit(`demo:${clientIp(req)}`, 20, 3600))) return seeOther("/login?demo=busy");
   await cleanupExpiredSandboxes(20);
   const demo = await startDemo();
   home.cookies.set(DEMO_COOKIE, signDemoCookie({ sandboxId: demo.sandboxId, as: "fan" }), demoCookieOptions);

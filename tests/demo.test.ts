@@ -95,15 +95,32 @@ test("a valid demo cookie is reused instead of creating a second sandbox", async
   expect(await harness.db.select().from(sandboxes)).toHaveLength(1);
 });
 
-test("the sixth demo start from one IP within an hour is refused", async () => {
-  for (let i = 0; i < 5; i++) {
+test("the 21st demo start from one IP within an hour goes back to /login with a friendly notice", async () => {
+  for (let i = 0; i < 20; i++) {
     jar.clear();
-    expect((await start("198.51.100.9")).status).toBe(303);
+    const res = await start("198.51.100.9");
+    expect(new URL(res.headers.get("location")!, "http://test").pathname).toBe("/");
   }
   jar.clear();
-  expect((await start("198.51.100.9")).status).toBe(429);
+  const busy = await start("198.51.100.9");
+  expect(busy.status).toBe(303);
+  expect(busy.headers.get("location")).toBe("/login?demo=busy");
   jar.clear();
-  expect((await start("198.51.100.10")).status).toBe(303);
+  expect(new URL((await start("198.51.100.10")).headers.get("location")!, "http://test").pathname).toBe("/");
+});
+
+test("cleanup cancels a paid test subscription a demo visitor left behind", async () => {
+  const { setPaymentProviderForTests } = await import("../src/server/payments/stripe");
+  const cancelSubscription = vi.fn(async () => {});
+  setPaymentProviderForTests({ createCheckout: vi.fn(), createPortal: vi.fn(), parseWebhook: vi.fn(), cancelSubscription });
+  const old = await startDemo();
+  const { db } = harness;
+  await db.insert(schema.subscriptions).values({ id: "paid", userId: old.fanId, planId: "circle-monthly", provider: "stripe",
+    providerSubscriptionId: "sub_guest", status: "active", currentPeriodEnd: new Date(Date.now() + 86_400_000) });
+  await db.update(sandboxes).set({ expiresAt: new Date(Date.now() - 60_000) }).where(eq(sandboxes.id, old.sandboxId));
+  expect(await cleanupExpiredSandboxes()).toBe(1);
+  expect(cancelSubscription).toHaveBeenCalledWith("sub_guest");
+  setPaymentProviderForTests(null);
 });
 
 test("cleanup removes expired sandboxes and their photos but keeps live ones", async () => {
