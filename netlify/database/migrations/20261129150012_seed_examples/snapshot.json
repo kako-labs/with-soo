@@ -1,7 +1,7 @@
 {
-  "id": "5cb97461-e6ad-479f-aa64-8a3e14ccc6fa",
+  "id": "1d461418-4f09-4048-a025-3d893e143158",
   "prevIds": [
-    "ea7b0db7-ef9c-4cf0-9297-a0be3db6b32f"
+    "7c4f9166-f714-4c6e-b3b5-07c0f81f6fc3"
   ],
   "version": "8",
   "dialect": "postgres",
@@ -177,6 +177,32 @@
     {
       "type": "text",
       "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "headline",
+      "entityType": "columns",
+      "schema": "public",
+      "table": "attempts"
+    },
+    {
+      "type": "text",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "twist",
+      "entityType": "columns",
+      "schema": "public",
+      "table": "attempts"
+    },
+    {
+      "type": "text",
+      "typeSchema": null,
       "notNull": true,
       "dimensions": 0,
       "default": "'private'",
@@ -248,6 +274,19 @@
       "generated": null,
       "identity": null,
       "name": "image_url",
+      "entityType": "columns",
+      "schema": "public",
+      "table": "attempts"
+    },
+    {
+      "type": "real",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "image_ratio",
       "entityType": "columns",
       "schema": "public",
       "table": "attempts"

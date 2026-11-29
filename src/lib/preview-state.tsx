@@ -12,6 +12,7 @@ export const defaultPreviewState = (): PreviewState => ({
   circle: false,
   likes: [],
   vote: "",
+  poll: null,
   submissions: [],
   creatorReplies: {},
 });

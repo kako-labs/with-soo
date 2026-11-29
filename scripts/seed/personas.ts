@@ -19,8 +19,8 @@ export interface SeedChallenge {
   ingredients: { name: string; link?: string }[]; steps: string[]; position: number;
 }
 export interface SeedAttempt {
-  id: string; userId: string; challengeId: string; parentId: string | null; title: string; note: string;
-  visibility: "private" | "community"; youtubeConsent: boolean; sentToCreator: boolean; imageUrl: string;
+  id: string; userId: string; challengeId: string; parentId: string | null; title: string; note: string; headline?: string; twist?: string;
+  visibility: "private" | "community"; youtubeConsent: boolean; sentToCreator: boolean; imageUrl: string; imageRatio?: number;
   place: string; seedLikeCount: number; ago: Ago;
 }
 export interface SeedReaction { id: string; attemptId: string; text: string; ago: Ago }
@@ -67,9 +67,9 @@ export function buildSeed(): SeedData {
   for (const w of wallPosts) {
     const userId = addPersona(w.name, w.color, w.place);
     attempts.push({
-      id: w.id, userId, challengeId: w.challenge, parentId: null, title: shortOf(w.challenge), note: w.note,
-      visibility: "community", youtubeConsent: false, sentToCreator: false, imageUrl: w.image, place: w.place,
-      seedLikeCount: w.likes, ago: (w.daysAgo ?? 0) * DAY + 60,
+      id: w.id, userId, challengeId: w.challenge, parentId: null, title: shortOf(w.challenge), note: w.note, headline: w.note,
+      visibility: "community", youtubeConsent: false, sentToCreator: false, imageUrl: w.image, imageRatio: w.ratio,
+      place: w.place, seedLikeCount: w.likes, ago: (w.daysAgo ?? 0) * DAY + 60,
     });
   }
   // Studio requests from the wall: newest photo of each (persona, challenge) group, as the old Inbox samples did.
@@ -102,7 +102,7 @@ export function buildSeed(): SeedData {
   for (const p of posts) {
     const userId = addPersona(p.name, p.color, p.place);
     attempts.push({
-      id: p.id, userId, challengeId: p.challenge, parentId: null, title: shortOf(p.challenge), note: p.note,
+      id: p.id, userId, challengeId: p.challenge, parentId: null, title: shortOf(p.challenge), note: p.note, headline: p.title, twist: p.twist,
       visibility: "community", youtubeConsent: false, sentToCreator: !!p.sooPick, imageUrl: p.image, place: p.place,
       seedLikeCount: p.likes, ago: (p.daysAgo ?? 0) * DAY + 90,
     });

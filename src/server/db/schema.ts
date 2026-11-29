@@ -4,7 +4,7 @@
 // after 24h; ON DELETE CASCADE removes the rest.
 import { sql } from "drizzle-orm";
 import {
-  boolean, check, date, foreignKey, index, integer, jsonb, pgTable, primaryKey, text, timestamp, unique,
+  boolean, check, date, foreignKey, index, integer, jsonb, pgTable, primaryKey, real, text, timestamp, unique,
 } from "drizzle-orm/pg-core";
 
 const createdAt = () => timestamp("created_at", { withTimezone: true }).notNull().defaultNow();
@@ -83,6 +83,9 @@ export const attempts = pgTable(
     /** Challenge short title at the time of posting. */
     title: text("title").notNull(),
     note: text("note").notNull().default(""),
+    /** Optional one-line headline and "what I changed" (sample posts); fans' posts leave them null. */
+    headline: text("headline"),
+    twist: text("twist"),
     visibility: text("visibility").$type<"private" | "community">().notNull().default("private"),
     youtubeConsent: boolean("youtube_consent").notNull().default(false),
     sentToCreator: boolean("sent_to_creator").notNull().default(false),
@@ -90,6 +93,8 @@ export const attempts = pgTable(
     /** Netlify Blobs key for uploads; null for bundled sample photos. */
     imageKey: text("image_key"),
     imageUrl: text("image_url").notNull().default(""),
+    /** Height / width of the photo, for the wall layout (null = default). */
+    imageRatio: real("image_ratio"),
     filename: text("filename").notNull().default(""),
     place: text("place").notNull().default(""),
     /** Sample like count for persona photos, added to real likes. */
