@@ -12,7 +12,8 @@
     "test": "vitest run",
     "db:import-pglite": "tsx scripts/import-pglite.ts",
     "smoke": "node scripts/smoke-local.mjs",
-    "db:seed-sql": "tsx scripts/seed/generate-seed-sql.ts"
+    "db:seed-sql": "tsx scripts/seed/generate-seed-sql.ts",
+    "release": "node scripts/release.mjs"
   },
   "dependencies": {
     "@netlify/blobs": "^11.1.12",
