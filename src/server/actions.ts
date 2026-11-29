@@ -4,7 +4,9 @@
 // functions can be POSTed from outside the app — then delegates to the read/write modules.
 import { z } from "zod";
 import { currentUser, getViewer, requireCreator } from "@/server/auth";
-import { isMember } from "@/server/membership";
+import { cancelDemoSubscription, isMember } from "@/server/membership";
+import { getPaymentProvider } from "@/server/payments/stripe";
+import { limit } from "@/server/rate-limit";
 import { channelFor, creatorQueueFor, loadStateFor, studioChallengesFor, studioStatsFor } from "@/server/reads";
 import * as writes from "@/server/writes";
 import { channels } from "@/lib/mock/chat";
@@ -54,15 +56,20 @@ export async function castVote(optionId: string): Promise<void> {
   return writes.castVote(await currentUser(), optionId);
 }
 
-/* Circle checkout and cancellation are connected to the payment provider in the payments step. */
+/** Joining goes to checkout; membership turns on only when the provider's webhook confirms it. */
 export async function joinCircle(): Promise<{ redirect: string | null }> {
-  await currentUser();
-  throw new Error("Not available yet");
+  const viewer = await currentUser();
+  if (await isMember(viewer.id)) return { redirect: null };
+  await limit(`checkout:${viewer.id}`, 5, 600);
+  return { redirect: await getPaymentProvider().createCheckout(viewer, "circle-monthly") };
 }
 
+/** Demo memberships end at once; paid ones are managed in the provider's billing portal. */
 export async function leaveCircle(): Promise<{ redirect: string | null }> {
-  await currentUser();
-  throw new Error("Not available yet");
+  const viewer = await currentUser();
+  if (await cancelDemoSubscription(viewer.id)) return { redirect: null };
+  if (!(await isMember(viewer.id))) return { redirect: null };
+  return { redirect: await getPaymentProvider().createPortal(viewer.id) };
 }
 
 export async function addAttempt(input: z.input<typeof writes.attemptInput>): Promise<Submission> {
