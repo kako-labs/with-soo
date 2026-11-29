@@ -44,7 +44,7 @@ function MemberCard({ name, note, empty }: { name?: string; note?: string; empty
           </span>
           <span>
             <small>MODE</small>
-            Preview
+            Test
           </span>
         </div>
         <i className="mc-sheen" />
@@ -77,7 +77,7 @@ function JoinCircle() {
               Join for {PRICE} <span>/ month</span>
             </button>
           </div>
-          <small className="mc-fine">Sample pricing · no payment in this preview</small>
+          <small className="mc-fine">Test mode · card 4242 4242 4242 4242, no real charge</small>
         </div>
       </section>
 
@@ -174,7 +174,7 @@ function MyCircle() {
               <span className="mc-arrow">→</span>
             </Link>
           </div>
-          <small className="mc-fine">Sample membership · no payment in this preview</small>
+          <small className="mc-fine">Test-mode membership · no real charge</small>
         </div>
       </section>
 
@@ -225,7 +225,7 @@ function MyCircle() {
       {error && <p className="form-error" role="alert">{error}</p>}
       {pending === "vote" && <p role="status">Saving your vote…</p>}
       <button className="co-leave" disabled={pending !== null} onClick={leave}>
-        {pending === "leave" ? "Leaving…" : "Leave Circle (preview)"}
+        {pending === "leave" ? "Leaving…" : "Leave Circle"}
       </button>
     </div>
   );

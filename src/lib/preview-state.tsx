@@ -47,10 +47,6 @@ const PUBLIC_PATHS = ["/login"];
 const FOCUS_REFRESH_MS = 60_000;
 
 
-const follow = (result: { redirect: string | null }) => {
-  if (result.redirect) window.location.assign(result.redirect);
-};
-
 export function PreviewStateProvider({ children }: { children: ReactNode }) {
   const [state, setState] = useState<PreviewState>(defaultPreviewState);
   const [hydrated, setHydrated] = useState(false);
@@ -130,14 +126,28 @@ export function PreviewStateProvider({ children }: { children: ReactNode }) {
   const vote = useCallback((id: string) => save("vote", () => castVote(id), (prev) => ({ ...prev, vote: id })), [save]);
   // Joining goes through checkout and leaving through the billing portal; membership
   // changes only when the payment provider confirms it (webhook), so just follow the redirect.
-  const join = useCallback(() => save("membership", joinCircle, (prev, result) => {
-    follow(result);
-    return prev;
-  }), [save]);
-  const leave = useCallback(() => save("membership", leaveCircle, (prev, result) => {
-    follow(result);
-    return prev;
-  }), [save]);
+  const membership = useCallback(async (call: () => Promise<{ redirect: string | null }>) => {
+    if (pending.current.has("membership")) return false;
+    pending.current.add("membership");
+    try {
+      const { redirect } = await guarded(call);
+      if (redirect) {
+        window.location.assign(redirect);
+        // The page is leaving for checkout; keep the caller waiting instead of showing a result.
+        return new Promise<boolean>(() => {});
+      }
+      reads.invalidate();
+      await refresh();
+      return true;
+    } catch {
+      void refresh();
+      return false;
+    } finally {
+      pending.current.delete("membership");
+    }
+  }, [reads, refresh]);
+  const join = useCallback(() => membership(joinCircle), [membership]);
+  const leave = useCallback(() => membership(leaveCircle), [membership]);
 
   const addSubmission = useCallback(async (input: NewSubmission) => {
     try {

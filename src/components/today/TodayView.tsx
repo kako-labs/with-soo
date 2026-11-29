@@ -34,7 +34,7 @@ export function TodayView() {
   const openCompose = useOpenCompose();
   const featured = state.challenges[0];
   if (!featured) return <p className="empty-state">There are no open challenges yet.</p>;
-  const { own, joined } = todayParticipation(state, featured.id);
+  const { own, joined, thisWeek } = todayParticipation(state, featured.id);
   const posts = state.community.filter((p) => p.challenge === featured.id && !p.mine);
   const pick = posts.find((p) => p.sooPick);
   const others = posts.filter((p) => p !== pick).slice(0, 4);
@@ -84,7 +84,7 @@ export function TodayView() {
               ))}
             </div>
             <div>
-              <strong>{joined} {joined === 1 ? "person" : "people"} shared today</strong>
+              <strong>{joined ? joined : thisWeek} {(joined || thisWeek) === 1 ? "person" : "people"} shared {joined ? "today" : "this week"}</strong>
               <small>Public photos from this challenge</small>
             </div>
           </div>
