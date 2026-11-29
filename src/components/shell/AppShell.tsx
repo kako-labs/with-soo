@@ -84,6 +84,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             {ROUTES[current].breadcrumb}
           </div>
           <div className="topbar-actions">
+            <Link className="header-sign-in" href="/login">Sign in</Link>
             <button className="icon-button notification-button" disabled={!hydrated} onClick={openNotifications} aria-label="Open notifications">
               <Icon name="bell" />
               {hasNote ? <span className="notification-dot" /> : null}

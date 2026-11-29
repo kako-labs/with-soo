@@ -16,6 +16,8 @@ npm run dev
 
 브라우저에서 http://localhost:3000 을 엽니다. 관리자 화면은 http://localhost:3000/studio 입니다. `.env.local`은 이미 있다면 덮어쓰지 말고 필요한 항목만 맞추세요.
 
+Google 로그인 UI는 http://localhost:3000/login 입니다(팬 화면 상단 `Sign in`). 팀 합의에 따라 **화면만** 구현했으며, Google 인증 연결과 결제는 인프라 담당자가 이어서 합니다. 연결할 콜백과 역할 경계는 [HANDOFF.md](HANDOFF.md)에 있습니다.
+
 ```bash
 npm test
 npm run lint
