@@ -152,3 +152,19 @@ test("an event for a user who no longer exists is acknowledged and skipped", asy
   expect(await harness.db.select().from(schema.subscriptions).where(eq(schema.subscriptions.providerSubscriptionId, "sub_gone"))).toHaveLength(0);
   expect(await harness.db.select().from(schema.paymentEvents)).toHaveLength(1);
 });
+
+test("two first events for the same new subscription arriving together keep the newer one", async () => {
+  const now = Math.floor(Date.now() / 1000);
+  for (let i = 0; i < 8; i++) {
+    const subId = `sub_race_${i}`;
+    const userId = `racer-${i}`;
+    await harness.db.insert(schema.users).values({ id: userId, kind: "real", role: "fan", name: "R", identityId: `i-r-${i}` });
+    const checkout = event("checkout.session.completed", { ...checkoutDone, id: `cs_r_${i}`, client_reference_id: userId, subscription: subId }, now - 5);
+    const updated = event("customer.subscription.updated",
+      subscription("active", { id: subId, metadata: { userId }, cancel_at_period_end: true, items: { data: [{ current_period_end: now + 10 * 86_400 }] } }), now);
+    await Promise.all([deliver(checkout), deliver(updated)]);
+    const [row] = await harness.db.select().from(schema.subscriptions).where(eq(schema.subscriptions.providerSubscriptionId, subId));
+    expect(row.cancelAtPeriodEnd).toBe(true);
+    expect(Math.round((row.currentPeriodEnd.getTime() / 1000 - now) / 86_400)).toBe(10);
+  }
+});

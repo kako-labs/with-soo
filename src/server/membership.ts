@@ -1,6 +1,6 @@
 // Circle membership is derived from subscriptions (spec §6-1 rule 4).
 import { randomUUID } from "node:crypto";
-import { and, eq, gt, inArray } from "drizzle-orm";
+import { and, eq, gt, inArray, lte } from "drizzle-orm";
 import { getDb, schema } from "@/server/db";
 import type { PaymentEvent } from "@/server/payments/provider";
 
@@ -39,7 +39,9 @@ async function applyToSubscription(event: PaymentEvent): Promise<void> {
   const db = getDb();
   if (!event.subscriptionId) return;
 
-  const [current] = await db.select().from(subscriptions).where(eq(subscriptions.providerSubscriptionId, event.subscriptionId));
+  const find = async () =>
+    (await db.select().from(subscriptions).where(eq(subscriptions.providerSubscriptionId, event.subscriptionId!)))[0];
+  let current = await find();
   if (!current) {
     if (!event.userId) return;
     // A user always exists before checkout, so a missing one was deleted (an expired demo sandbox):
@@ -47,23 +49,26 @@ async function applyToSubscription(event: PaymentEvent): Promise<void> {
     if (!(await db.select({ id: schema.users.id }).from(schema.users).where(eq(schema.users.id, event.userId))).length) return;
     // checkout.session.completed has no period yet: assume one month until the subscription event refines it.
     const periodEnd = event.currentPeriodEnd ?? new Date(event.createdAt.getTime() + 31 * 86_400_000);
-    await db.insert(subscriptions).values({
+    const created = await db.insert(subscriptions).values({
       id: randomUUID(), userId: event.userId, planId: "circle-monthly", provider: "stripe",
       providerCustomerId: event.customerId, providerSubscriptionId: event.subscriptionId,
       status: event.status ?? "incomplete", currentPeriodEnd: periodEnd, cancelAtPeriodEnd: event.cancelAtPeriodEnd,
       createdAt: event.createdAt, updatedAt: event.createdAt,
-    }).onConflictDoNothing();
-    return;
+    }).onConflictDoNothing({ target: subscriptions.providerSubscriptionId }).returning({ id: subscriptions.id });
+    if (created.length) return;
+    // Another event for the same subscription created the row a moment earlier: merge into it.
+    current = await find();
+    if (!current) return;
   }
-  const patch: Partial<typeof subscriptions.$inferInsert> = {};
-  if (!current.providerCustomerId && event.customerId) patch.providerCustomerId = event.customerId;
-  if (event.createdAt >= current.updatedAt) {
-    if (event.status) patch.status = event.status;
-    if (event.currentPeriodEnd) patch.currentPeriodEnd = event.currentPeriodEnd;
-    patch.cancelAtPeriodEnd = event.cancelAtPeriodEnd;
-    patch.updatedAt = event.createdAt;
+  if (!current.providerCustomerId && event.customerId) {
+    await db.update(subscriptions).set({ providerCustomerId: event.customerId }).where(eq(subscriptions.id, current.id));
   }
-  if (Object.keys(patch).length) await db.update(subscriptions).set(patch).where(eq(subscriptions.id, current.id));
+  const patch: Partial<typeof subscriptions.$inferInsert> = { cancelAtPeriodEnd: event.cancelAtPeriodEnd, updatedAt: event.createdAt };
+  if (event.status) patch.status = event.status;
+  if (event.currentPeriodEnd) patch.currentPeriodEnd = event.currentPeriodEnd;
+  // Compare and set in one statement, so an older event never overwrites a newer one, even concurrently.
+  await db.update(subscriptions).set(patch)
+    .where(and(eq(subscriptions.id, current.id), lte(subscriptions.updatedAt, event.createdAt)));
 }
 
 /** Ends a demo subscription immediately (guests and samples never go through a provider). */
