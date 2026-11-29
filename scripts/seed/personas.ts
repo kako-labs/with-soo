@@ -1,12 +1,12 @@
 // Normalized sample content for the seed migration (spec §6-3).
-// Reads the old mock modules once and turns them into consistent rows:
+// Reads the original mock modules (now in ./source) once and turns them into consistent rows:
 // one persona per name, every photo is an attempt, Studio requests and notes
 // come from the same attempts the wall and Today show.
-import { challenges as mockChallenges } from "../../src/lib/mock/challenges";
-import { posts, studioSamples } from "../../src/lib/mock/community";
-import { sampleMessages } from "../../src/lib/mock/chat";
-import { voteOptions } from "../../src/lib/mock/circle";
-import { wallPosts } from "../../src/lib/mock/wall";
+import { challenges as mockChallenges } from "./source/challenges";
+import { posts, studioSamples } from "./source/community";
+import { sampleMessages } from "./source/chat-samples";
+import { voteOptions } from "./source/circle";
+import { wallPosts } from "./source/wall";
 
 /** Minutes before the migration runs; rendered as `now() - interval`. */
 export type Ago = number;

@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 import type { CommunityPost, PreviewState, Submission } from "@/lib/types";
-import { challenges } from "@/lib/mock/challenges";
+import { challenges } from "../scripts/seed/source/challenges";
 import { recordedMoments, positionRecordedMonth, monthNumber } from "@/components/map/withMySubmissions";
 import { todayParticipation } from "@/components/today/participation";
 import { LatestRead } from "@/lib/latest-read";

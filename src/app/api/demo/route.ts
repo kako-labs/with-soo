@@ -25,7 +25,7 @@ export async function POST(req: Request) {
   return home;
 }
 
-export async function DELETE(req: Request) {
+export async function DELETE() {
   const res = seeOther("/login");
   res.cookies.set(DEMO_COOKIE, "", { ...demoCookieOptions, maxAge: 0 });
   return res;
