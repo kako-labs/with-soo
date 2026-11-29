@@ -6,6 +6,7 @@ import { z } from "zod";
 import { currentUser, requireCreator } from "@/server/auth";
 import { isMember } from "@/server/membership";
 import { channelFor, creatorQueueFor, loadStateFor, studioChallengesFor, studioStatsFor } from "@/server/reads";
+import * as writes from "@/server/writes";
 import { channels } from "@/lib/mock/chat";
 import type { ChatMessage, PreviewState, StudioChallenge, StudioRecord, StudioStats, Submission } from "@/lib/types";
 
@@ -40,18 +41,47 @@ export async function loadChannel(channel: string): Promise<ChatMessage[]> {
   return channelFor(await requireMember(), id);
 }
 
-const notPorted = (): never => {
-  throw new Error("Not available yet");
-};
+export async function toggleLike(postId: string): Promise<boolean> {
+  return writes.toggleLike(await currentUser(), postId);
+}
 
-/* Writes are ported to the new schema in the next step of the infra plan. */
-export async function toggleLike(_postId: string): Promise<boolean> { return notPorted(); }
-export async function castVote(_optionId: string): Promise<void> { return notPorted(); }
-export async function joinCircle(): Promise<{ redirect: string | null }> { return notPorted(); }
-export async function leaveCircle(): Promise<{ redirect: string | null }> { return notPorted(); }
-export async function addAttempt(_input: unknown): Promise<Submission> { return notPorted(); }
-export async function sendReply(_recordId: string, _text: string): Promise<void> { return notPorted(); }
-export async function saveStudioChallenge(_input: unknown): Promise<StudioChallenge> { return notPorted(); }
-export async function deleteStudioChallenge(_id: string): Promise<void> { return notPorted(); }
-export async function toggleMessageHeart(_messageId: string): Promise<boolean> { return notPorted(); }
-export async function sendMessage(_input: unknown): Promise<ChatMessage> { return notPorted(); }
+export async function castVote(optionId: string): Promise<void> {
+  return writes.castVote(await currentUser(), optionId);
+}
+
+/* Circle checkout and cancellation are connected to the payment provider in the payments step. */
+export async function joinCircle(): Promise<{ redirect: string | null }> {
+  await currentUser();
+  throw new Error("Not available yet");
+}
+
+export async function leaveCircle(): Promise<{ redirect: string | null }> {
+  await currentUser();
+  throw new Error("Not available yet");
+}
+
+export async function addAttempt(input: z.input<typeof writes.attemptInput>): Promise<Submission> {
+  return writes.addAttempt(await currentUser(), input);
+}
+
+/** recordId is "local:<attemptId>" as returned by loadCreatorQueue. */
+export async function sendReply(recordId: string, text: string): Promise<void> {
+  return writes.sendReply(await requireCreator(), recordId, text);
+}
+
+export async function saveStudioChallenge(input: z.input<typeof writes.challengeInput>): Promise<StudioChallenge> {
+  return writes.saveStudioChallenge(await requireCreator(), input);
+}
+
+export async function deleteStudioChallenge(id: string): Promise<void> {
+  return writes.deleteStudioChallenge(await requireCreator(), id);
+}
+
+export async function toggleMessageHeart(messageId: string): Promise<boolean> {
+  return writes.toggleMessageHeart(await currentUser(), messageId);
+}
+
+export async function sendMessage(input: z.input<typeof writes.messageInput>): Promise<ChatMessage> {
+  channelId.parse(input.channel);
+  return writes.sendMessage(await currentUser(), input);
+}
