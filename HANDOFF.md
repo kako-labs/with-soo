@@ -1,101 +1,44 @@
-# 로컬 개발 → 인프라 인계
+# 인계 메모 (2026-11-30, 전경연 → 송호현)
 
-> **2026-11-30 갱신:** 인프라는 Netlify로 옮겼습니다(SQLite·로컬 사진·데모 쿠키 → Netlify Database·Blobs·Identity·방문자별 데모). 아래 내용은 이전 로컬 인계 기록이며, 현재 구조와 실행 방법은 `README.md`와 `docs/superpowers/specs/2026-11-29-netlify-infra-design.md`를 보세요.
+임시 로컬 구성(SQLite·로컬 사진·데모 쿠키)을 **Netlify 실서비스 구성**으로 바꿨습니다. 화면 디자인은 그대로이고, 연결에 필요한 곳만 고쳤습니다.
 
-2026-11-29 갱신. 팀 요청에 맞춰 로컬 DB는 **SQLite**, 사진은 **로컬 파일**을 사용합니다. UI와 앱 기능은 이 저장 경계 위에서 동작하며, 실제 서비스의 인증·결제·운영 환경은 아래 지점에서 연결합니다.
+- 운영: <https://with-soo.netlify.app> (로그인 화면의 **Try the demo**로 바로 둘러볼 수 있음)
+- 구조: [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) · 운영: [`docs/OPERATIONS.md`](docs/OPERATIONS.md) · 설계: [`docs/superpowers/specs/2026-11-29-netlify-infra-design.md`](docs/superpowers/specs/2026-11-29-netlify-infra-design.md)
 
-## 팀 대화로 확정한 역할 (2026-11-29)
-
-- 이번 개발 인계: SQLite·로컬 사진 저장과 앱 기능 연결, **Google 소셜 로그인 UI만**.
-- 팀원 담당: Google 인증 연결(Netlify 등 실제 인프라 방식은 팀원이 선택), 결제 도입 여부·임시 결제 연결 및 운영 인프라 구성.
-- 로그인 화면은 `/login`, 팬 화면 상단의 `Sign in`에서 진입합니다. `src/components/auth/SocialLogin.tsx`의 `onSignIn(provider)` 콜백을 클라이언트 래퍼에서 연결하면 됩니다. provider는 현재 `google` 하나입니다. 버튼에는 연결 중 상태와 실패 후 재시도 안내가 있습니다.
-- 콜백을 연결하지 않은 현재 화면은 로그인 준비 중 안내만 표시합니다. 인증 성공을 가장하거나 세션·쿠키·DB를 바꾸지 않습니다. 실제 인증 API·Google 키·결제 SDK는 추가하지 않았습니다. `/login`은 기존 데모와 분리된 화면이며 강제 로그인 게이트를 넣지 않았습니다.
-- 아래의 인증·구독·비공개 사진 접근 제어 항목은 여전히 **운영 연결 시 해야 할 일**입니다. UI 완료를 실제 인증 완료로 해석하지 않습니다. SQLite·로컬 파일은 로컬 개발 계약이며 Netlify 운영 저장소로 그대로 사용할 수 있다는 뜻이 아닙니다.
-
-## 인프라 담당자에게 넘길 경계
-
-| 부분 | 현재 구현 | 인프라 연결 작업 |
-|---|---|---|
-| 데이터 | `better-sqlite3` + Drizzle, `SQLITE_PATH`, WAL·외래키·자동 마이그레이션 | Node 프로세스가 쓰는 영속 디스크와 DB 백업·복구. 다른 DB로 전환한다면 스키마·마이그레이션·접속부 변환과 회귀 검증 필요 |
-| 사진 | `UPLOAD_DIR`, `saveImage` / `readImage`, `/api/uploads/<uuid>` | 영속 파일 볼륨 또는 R2/S3, 접근 권한과 URL 정책, 백업·보관 정책 |
-| 인증 | `currentUser` / `requireCreator`의 로컬 데모 경계 | 실제 세션·사용자·creator 권한 조회. `DEMO_MODE=false`에서 닫혀 있는 부분 연결 |
-| 구독 | `joinCircle` / `leaveCircle`가 로컬 상태를 변경 | 결제 화면과 검증된 웹훅, 서버에서 구독 자격 갱신. 클라이언트 가입 호출만으로 유료 자격을 주지 않도록 변경 |
-| 라운지 | 회원 검증, DB 메시지·하트, 20초 갱신 | 필요하면 실시간 전송, 운영 제한·모니터링 |
-| 배포 | `npm ci`, `npm run build`, `npm start` | Node 런타임, 환경 변수, 도메인·HTTPS·로그·프로세스 관리 |
-
-SQLite는 **기존 `DATABASE_URL`만 바꾸면 PostgreSQL로 전환되는 구조가 아닙니다.** 로컬 실행과 인계에 필요한 SQLite로 통일했습니다. 운영 DB 선택 후 해당 연결부와 스키마 차이를 별도 검증해야 합니다. 서버 여러 대나 임시 디스크 환경에서는 로컬 DB·사진 파일 공유 방식부터 결정하세요.
-
-`DEMO_MODE=true`는 팬과 관리자 화면을 로그인 없이 시연하는 개발 모드입니다. 실제 외부 사용자에게 공개하기 전에 인증과 creator 권한을 연결하고, 데모 모드를 끕니다. 업로드 경로는 로컬 파일 URL이며, 운영 환경의 비공개 이미지 인증·서명 URL 정책은 저장소/인증 연결 작업에 포함합니다.
-
-## 저장 계약
-
-- 기본 DB: `.data/with-soo.sqlite`. `SQLITE_PATH`로 변경합니다.
-- 기본 사진: `.data/uploads`. `UPLOAD_DIR`로 변경합니다.
-- SQLite 표: `users`, `attempts`, `reactions`, `likes`, `votes`, `messages`, `studio_challenges`, `message_hearts`, `demo_seed`.
-- 날짜는 SQLite 정수 밀리초, 앱 안에서는 `Date`, 화면 전달은 숫자 타임스탬프입니다. Boolean은 SQLite 정수, 준비물·순서는 JSON 텍스트로 보존합니다.
-- 사용자의 참여·답글·좋아요·투표·Circle 상태·대화·하트가 영속됩니다. 사진은 DB에 URL을 저장하고 파일은 따로 보존합니다.
-- `getDb()`는 연결을 재사용하고 실패한 초기화는 다음 요청에서 재시도합니다. `openDatabase(path, { seedDemo })`는 이관·테스트 등 명시적 사용용이며 기본값은 시드 없음입니다.
-- SQLite 마이그레이션은 `drizzle/sqlite/`를 사용합니다. 루트의 기존 PostgreSQL 마이그레이션은 PGlite 이관을 위해 보관합니다.
-- 데모 초기화는 빈 DB에서 한 번만 실행합니다. 기존 데이터가 있거나 초기화가 끝난 DB에는 시연 기록을 다시 넣지 않습니다.
-
-## 앱에서 완성한 연결
-
-공개된 사용자 정의 도전은 Today·상세·참여·커뮤니티·지도·Inbox 필터·Overview에 연결됩니다. 신규 공개 도전을 먼저 보여 주며 기본 도전 세 개도 계속 참여할 수 있습니다. `draft`와 아직 시작하지 않은 `scheduled` 도전은 팬 목록에서 제외하고 서버의 `addAttempt`에서도 막습니다. 예약의 날짜 기준은 **Asia/Seoul 00:00**이며 2월 31일 같은 잘못된 날짜는 저장할 수 없습니다.
-
-참여 기록은 도전의 짧은 제목을 함께 저장합니다. 도전이 삭제·비공개 처리되어도 과거 기록·답글·통계 제목은 남고 신규 참여만 막습니다. 재도전의 이전 기록은 서버가 같은 사용자의 같은 도전에서 연결합니다.
-
-공개 커뮤니티는 DB에서 `visibility=community`인 기록만 조회합니다. 비공개 기록과 그 답글은 다른 팬의 공개 피드로 보내지 않습니다. 본인 기록과 크리에이터에게 보낸 요청은 각 권한 경계에서 따로 조회합니다. 유튜브 소개 동의와 앱 공개 여부는 서로 독립적입니다.
-
-SOO에게 보내기는 Circle 회원이 선택한 기록만 허용합니다. 횟수 제한과 답글 보장 기간은 두지 않습니다. 크리에이터의 답글은 저장이 성공한 뒤 화면에 반영하고, 실패하면 작성 내용을 유지합니다. Inbox는 처음 한 번의 캐시로 고정하지 않고 다시 들어오거나 포커스가 돌아올 때 갱신하며 수동 재시도도 제공합니다.
-
-실제 공개 사진·좋아요·라운지 메시지 하트는 팬을 바꿔도 공유됩니다. 라운지는 서버에서 회원을 확인하며, 사진 첨부는 본인이 저장한 기록에서만 허용합니다. 데모 사진 벽/대화/Inbox 카드는 예시 표시를 유지합니다. 실측 Overview 숫자에는 비영속 샘플 값을 더하지 않으며, 결제 전 매출이나 없는 회원 이력을 만들어 보여 주지 않습니다.
-
-참여 지도는 실제 저장 날짜와 기록 ID를 사용합니다. 기록 세 개로 제한하지 않으며, 같은 날의 여러 기록·월 말·연말·연초를 월별로 볼 수 있습니다. 기록 링크는 `/me?moment=<attemptId>`입니다. 사용자가 읽는 위치와 입력 중인 라운지 초안은 배경 갱신 때문에 사라지지 않도록 처리합니다.
-
-참여·라운지 메시지·Studio 도전 생성은 같은 초안의 요청 ID를 재사용하여 응답 유실 후 재시도로 중복 저장되지 않도록 합니다. 다만 Studio의 한 탭이 생성 응답을 받지 못한 사이 다른 탭에서 해당 도전을 삭제하고 원래 탭이 다시 생성 요청을 보내면 도전이 다시 만들어질 수 있습니다. 여러 관리자 탭의 삭제를 항상 우선해야 한다면 삭제 후에도 생성 ID를 보관하는 추가 정책이 필요합니다.
-
-## 기존 개발 데이터 이관
-
-앱을 끄고 먼저 `.data` 전체를 별도 위치에 복사해 둡니다. PGlite를 다른 위치에 두었거나 `UPLOAD_DIR`가 별도 경로라면 그 경로도 함께 백업합니다.
+## 로컬 실행이 바뀌었습니다
 
 ```bash
-# 기존 앱을 종료한 상태에서
-cp -a .data .data-backup-before-sqlite
+npm i -g netlify-cli
 npm ci
-npm run db:import-pglite -- .data/pglite .data/with-soo.sqlite
-npm run dev
+netlify link                          # 프로젝트 with-soo (Netlify 팀 초대 필요 → 전경연에게)
+netlify dev                           # http://localhost:8888
+netlify database migrations apply     # 다른 터미널에서, 처음 한 번과 마이그레이션 추가 때
 ```
 
-백업 폴더 이름은 이미 존재하지 않는 것을 사용합니다. 이관 CLI는 원본을 임시 복사한 후 복사본에만 기존 마이그레이션을 적용하고, ID·날짜·참여 연결·답글·동의 값·배열·이미지 URL을 보존하여 기존 일곱 테이블을 한 트랜잭션으로 옮깁니다. 대상 DB가 차 있으면 중단합니다. 앱이 먼저 만들어 둔 데모 SQLite가 있다면 새 파일 경로로 이관한 뒤 `SQLITE_PATH`를 변경합니다. 원본 폴더와 사진 파일을 지우지 않습니다.
+- 로컬에서는 Google 로그인이 안 됩니다. **Try the demo**로 확인하세요. 로그인 사용자처럼 보려면 `.env`에 `DEV_FAKE_IDENTITY=you@example.com`.
+- `npm test`는 테스트마다 메모리 Postgres를 띄웁니다(설치 필요 없음).
 
-## 백업·새 시연 데이터
+## 화면 코드에서 바뀐 것
 
-앱을 종료한 뒤 SQLite 파일뿐 아니라 `.data` 전체와 별도 업로드 경로를 같이 복사합니다. WAL을 사용하므로 실행 중 DB 본체 하나만 복사하는 방식은 피합니다. 운영 중 무중단 백업이 필요하면 SQLite backup API 기반의 일관된 스냅샷과 사진 보존 정책을 정합니다.
+| 무엇 | 바뀐 점 |
+|---|---|
+| `src/server/actions.ts` | 함수 이름·입력은 그대로. `loadState()`는 로그인 안 됐으면 `null`, `joinCircle()`/`leaveCircle()`은 `{ redirect }`(Stripe 결제창·포털 주소)를 돌려줌 |
+| `PreviewState` | `poll`(지금 열린 투표), `viewer`(이름·데모 여부·역할) 추가 |
+| 투표 선택지 | `@/lib/mock/circle` 대신 `usePollOptions()` (DB의 투표) |
+| `/login` | Google 버튼 연결, 「Try the demo」 버튼 |
+| 셸 | 데모 배너 + Exit demo, Studio 전환은 데모 쿠키를 바꾸는 버튼 |
+| 라운지 | 탭이 숨겨지면 20초 갱신을 멈춤 (DB 사용 시간 절약) |
+| 예시 데이터 | `src/lib/mock/`의 예시는 DB 시드로 옮김(원본은 `scripts/seed/source/`). 남은 mock: `map.ts`, `chat.ts`의 라운지 설정·온라인 목록 |
 
-새 시연을 위해 기존 기록을 지울 필요는 없습니다. 새 DB·업로드 경로를 사용하면 됩니다.
+## 작업 방식 부탁
 
-```bash
-SQLITE_PATH=.data/fresh-demo.sqlite UPLOAD_DIR=.data/fresh-uploads npm run dev
-```
+- **main에 직접 push하지 말고 PR로 올려 주세요.** main에 합쳐지면 자동으로 운영 배포되고, 운영 배포는 1회에 Netlify 크레딧 15를 씁니다. PR에서는 검사만 돕니다.
+- GitHub Actions는 조직의 이번 달 사용량이 끝나 12/1~2쯤까지 멈춰 있습니다. 그 사이 배포는 전경연이 `npm run release`로 합니다.
+- **DB 표를 바꿀 때**: `src/server/db/schema.ts` 수정 → `npm run db:generate` → 생성된 `netlify/database/migrations/<번호>_<이름>/` 커밋. **이미 운영에 적용된 마이그레이션 파일은 고치거나 지우면 배포가 실패합니다.** 예시 데이터를 바꾸려면 새 마이그레이션을 추가하세요.
+- 데모 방문자와 실제 사용자는 서로 보이지 않게 되어 있습니다. 서버에서 새 조회를 만들 때는 `visibleAuthor(viewer)` 조건을 꼭 붙여 주세요(`src/server/db/visibility.ts`).
 
-복구할 때는 앱을 종료하고 백업 DB와 사진을 동일한 경로 계약으로 되돌린 뒤, 저장된 사진 URL과 참여·답글 개수를 확인합니다.
+## 남은 일
 
-## 검증
-
-```bash
-npm test
-npm run lint
-npm run build
-npm run smoke
-```
-
-자동 테스트는 실제 임시 SQLite/PGlite 파일을 사용합니다. 인증 테스트에서는 Next의 요청 쿠키 경계만 대체하며, DB 동작은 대체하지 않습니다. DB 재열기, 날짜·Boolean·JSON, 한 번만 시드, 이관 후 ID/관계 보존·원본 불변·대상 보호·실패 롤백, 예약 공개, 사용자별 공개 범위, 참여→Inbox→답글, 좋아요·하트·투표 영속성과 지도 날짜 경계를 검증합니다.
-
-실행한 검증의 결과와 환경상 제한은 `docs/verification/2026-11-29-local-handoff.md`에 기록합니다. 배포 환경의 실제 인증·결제 웹훅·운영 저장소는 로컬 테스트 결과와 별도로 인수 검증해야 합니다.
-
-## 유지한 제품 결정
-
-- Inbox의 카드 더미·모든 방향 스와이프·옆에서 답글 쓰는 구조를 유지합니다.
-- 빠른 답글 템플릿, 월 두 번 답글 제한, 7일 답글 보장은 추가하지 않습니다.
-- 도전 편집기의 참여 방법 두 칸·걸리는 시간 칸은 다시 노출하지 않습니다.
-- 삭제하기로 한 별도 달력·리스트·저널·검색·설정·About·동영상 업로드 화면은 복원하지 않습니다.
+- Stripe 테스트 결제 흐름 브라우저 확인 (전경연)
+- 업타임 감시·Sentry 계정 연결 (전경연)
+- Dependabot이 처음에 연 큰 버전 업그레이드 PR(#3~#9)은 합치지 않고 정리 예정

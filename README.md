@@ -4,6 +4,8 @@ LOVE SOO 팬이 SOO가 한 일을 같이 해 보고, 사진을 올리고, SOO의
 Extriver Hack the Audience 2026 출품작. Netlify에서 운영합니다.
 
 - 설계·조사 문서: [kako-labs/extriver-hackathon](https://github.com/kako-labs/extriver-hackathon)
+- 운영 주소: <https://with-soo.netlify.app>
+- 구조: [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) · 운영(DevOps): [`docs/OPERATIONS.md`](docs/OPERATIONS.md) · 인계: [`HANDOFF.md`](HANDOFF.md)
 - 인프라 설계: [`docs/superpowers/specs/2026-11-29-netlify-infra-design.md`](docs/superpowers/specs/2026-11-29-netlify-infra-design.md)
 
 ## 로컬 실행
@@ -23,6 +25,7 @@ netlify database migrations apply     # 다른 터미널에서, 처음과 마이
 
 ```bash
 npm test          # Vitest (테스트마다 메모리 Postgres를 띄움)
+npm run release   # main에서: 검사 → 운영 배포 → 스모크 테스트 (Actions가 멈췄을 때)
 npx tsc --noEmit  # 타입 검사 (처음엔 `npx next typegen` 먼저)
 npm run lint
 npm run build
