@@ -51,3 +51,9 @@
 .table-mosaic[data-empty], .table-mosaic[data-single] { grid-template-columns: 1fr; grid-template-rows: 1fr; }
 .table-mosaic[data-empty] { place-items: center; border: 1px dashed #d9c9e2; border-radius: 12px; }
 .table-mosaic[data-empty] .empty-state { margin: 0; padding: 14px; background: transparent; }
+
+/* Demo sandbox banner and the fan/studio switch rendered as a form button */
+.demo-banner { display: flex; gap: 12px; align-items: center; justify-content: center; flex-wrap: wrap; padding: 8px 16px; background: #f1eaf7; color: #4d3f6f; font-size: 13px; }
+.studio-switch-form { display: inline; margin: 0; }
+button.studio-switch { background: none; border: 0; padding: 0; font: inherit; color: inherit; cursor: pointer; }
+button.login-explore { width: 100%; border: 0; font-family: inherit; cursor: pointer; }

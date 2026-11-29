@@ -3,7 +3,7 @@
 // Server functions the screens call. Each one checks who is calling (auth.ts) — server
 // functions can be POSTed from outside the app — then delegates to the read/write modules.
 import { z } from "zod";
-import { currentUser, requireCreator } from "@/server/auth";
+import { currentUser, getViewer, requireCreator } from "@/server/auth";
 import { isMember } from "@/server/membership";
 import { channelFor, creatorQueueFor, loadStateFor, studioChallengesFor, studioStatsFor } from "@/server/reads";
 import * as writes from "@/server/writes";
@@ -17,6 +17,11 @@ async function requireMember() {
   const viewer = await currentUser();
   if (!(await isMember(viewer.id))) throw new Error("Circle members only");
   return viewer;
+}
+
+/** Whether this request is signed in (used by the client before retrying after a failure). */
+export async function sessionStatus(): Promise<{ signedIn: boolean }> {
+  return { signedIn: !!(await getViewer()) };
 }
 
 /** Everything the fan screens need, loaded once when the app opens. */

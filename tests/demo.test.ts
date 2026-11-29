@@ -77,15 +77,15 @@ test("two demos are isolated", async () => {
 test("POST /api/demo signs the visitor in as the demo fan and the view switch reaches the studio", async () => {
   const res = await start();
   expect(res.status).toBe(303);
-  expect(new URL(res.headers.get("location")!).pathname).toBe("/");
+  expect(new URL(res.headers.get("location")!, "http://test").pathname).toBe("/");
   expect(await getViewer()).toMatchObject({ kind: "guest", role: "fan" });
   const form = new FormData();
   form.set("as", "creator");
   const switched = keepCookie(await view.POST(new Request("http://test/api/demo/view", { method: "POST", body: form })));
-  expect(new URL(switched.headers.get("location")!).pathname).toBe("/studio");
+  expect(new URL(switched.headers.get("location")!, "http://test").pathname).toBe("/studio");
   expect(await getViewer()).toMatchObject({ kind: "guest", role: "creator" });
   const exit = keepCookie(await route.DELETE(new Request("http://test/api/demo", { method: "DELETE" })));
-  expect(new URL(exit.headers.get("location")!).pathname).toBe("/login");
+  expect(new URL(exit.headers.get("location")!, "http://test").pathname).toBe("/login");
   expect(await getViewer()).toBeNull();
 });
 

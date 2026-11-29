@@ -1,5 +1,8 @@
 // POST /api/demo/view (form or JSON { as: "fan" | "creator" }): switch sides inside the same demo.
 import { NextResponse } from "next/server";
+
+/** Relative redirect: correct behind the Netlify proxy and in local `netlify dev`. */
+const seeOther = (path: string) => new NextResponse(null, { status: 303, headers: { Location: path } });
 import { getViewer } from "@/server/auth";
 import { DEMO_COOKIE, demoCookieOptions, signDemoCookie } from "@/server/session";
 
@@ -14,8 +17,8 @@ async function requestedSide(req: Request): Promise<"fan" | "creator" | null> {
 export async function POST(req: Request) {
   const side = await requestedSide(req);
   const viewer = await getViewer();
-  if (!side || viewer?.kind !== "guest" || !viewer.sandboxId) return NextResponse.redirect(new URL("/login", req.url), 303);
-  const res = NextResponse.redirect(new URL(side === "creator" ? "/studio" : "/", req.url), 303);
+  if (!side || viewer?.kind !== "guest" || !viewer.sandboxId) return seeOther("/login");
+  const res = seeOther(side === "creator" ? "/studio" : "/");
   res.cookies.set(DEMO_COOKIE, signDemoCookie({ sandboxId: viewer.sandboxId, as: side }), demoCookieOptions);
   return res;
 }

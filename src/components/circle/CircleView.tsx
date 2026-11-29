@@ -7,7 +7,7 @@
 import { Icon } from "@/components/ui/Icon";
 import { usePreview } from "@/lib/preview-state";
 import { useState } from "react";
-import { voteOptions } from "@/lib/mock/circle";
+import { usePollOptions } from "./usePollOptions";
 import { sampleMembers } from "@/lib/mock/chat";
 import { dayLabel, submittedAt } from "@/lib/records";
 import { useOpenCompose } from "@/components/compose/useOpenCompose";
@@ -101,6 +101,7 @@ function JoinCircle() {
 
 function MyCircle() {
   const { state, vote, leaveCircle } = usePreview();
+  const voteOptions = usePollOptions();
   const openCompose = useOpenCompose();
   const { toast } = useOverlay();
   const requests = state.submissions.filter((s) => s.request).sort((a, b) => submittedAt(b) - submittedAt(a));

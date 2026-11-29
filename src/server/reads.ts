@@ -90,6 +90,7 @@ export async function loadStateFor(viewer: Viewer): Promise<PreviewState> {
     if (text) creatorReplies["local:" + a.id] = text;
   }
   return {
+    viewer: { name: viewer.name, kind: viewer.kind, role: viewer.role },
     challenges: await activeChallenges(viewer),
     community: await community(viewer),
     circle: await isMember(viewer.id),

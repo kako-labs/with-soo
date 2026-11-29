@@ -140,6 +140,8 @@ export interface PreviewState {
   vote: string;
   /** The open "what next" poll, or null when none is open. */
   poll: Poll | null;
+  /** Who is using the app (null before the first load). */
+  viewer: { name: string; kind: "real" | "guest"; role: "fan" | "creator" } | null;
   submissions: Submission[];
   /** SOO 반응. 키는 "local:<내 기록 id>" 또는 가상 팬 기록 id */
   creatorReplies: Record<string, string>;
