@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Flower } from "@/components/ui/Icon";
 
 /** The infrastructure owner supplies the social sign-in handler here. */
@@ -58,11 +58,42 @@ export function SocialLogin({ onSignIn, notice: initialNotice }: { onSignIn?: So
           </button>
           <p className="login-account-note">Sign in or create an account with Google.</p>
           <p id="login-notice" className="login-notice" role="status" aria-live="polite">{notice || (initialNotice ? NOTICES[initialNotice] : "")}</p>
-          <form method="post" action="/api/demo">
-            <button type="submit" className="login-explore">Try the demo, no account needed <span aria-hidden="true">→</span></button>
-          </form>
+          <DemoStart />
         </section>
       </main>
     </div>
+  );
+}
+
+/** Lets the first submit through and cancels the rest (a double click would start two demos). */
+export function submitOnce(started: { current: boolean }, event: { preventDefault(): void }): boolean {
+  if (started.current) {
+    event.preventDefault();
+    return false;
+  }
+  started.current = true;
+  return true;
+}
+
+function DemoStart() {
+  const started = useRef(false);
+  const [starting, setStarting] = useState(false);
+  useEffect(() => {
+    // Coming back with the browser's Back button restores this page as it was: allow a new start.
+    const reset = (event: PageTransitionEvent) => {
+      if (event.persisted) {
+        started.current = false;
+        setStarting(false);
+      }
+    };
+    window.addEventListener("pageshow", reset);
+    return () => window.removeEventListener("pageshow", reset);
+  }, []);
+  return (
+    <form method="post" action="/api/demo" onSubmit={(event) => { if (submitOnce(started, event)) setStarting(true); }}>
+      <button type="submit" className="login-explore" aria-busy={starting}>
+        {starting ? "Starting the demo…" : <>Try the demo, no account needed <span aria-hidden="true">→</span></>}
+      </button>
+    </form>
   );
 }

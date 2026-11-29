@@ -15,10 +15,10 @@ vi.mock("@netlify/blobs", () => ({
     list: async ({ prefix }: { prefix: string }) => ({ blobs: [...blobs.keys()].filter((k) => k.startsWith(prefix)).map((key) => ({ key, etag: "" })) }),
   }),
 }));
-const session = vi.hoisted(() => ({ viewer: null as Viewer | null }));
+const session = vi.hoisted(() => ({ viewer: null as Viewer | null, lookups: 0 }));
 vi.mock("../src/server/auth", async (original) => ({
   ...(await original<typeof import("../src/server/auth")>()),
-  getViewer: async () => session.viewer,
+  getViewer: async () => { session.lookups++; return session.viewer; },
 }));
 
 const upload = await import("../src/app/api/uploads/route");
@@ -120,4 +120,41 @@ test("uploads over 4 MB are refused with 413, other types with 415, strangers wi
   expect((await post(real("alice"), new File([new Uint8Array(4)], "x.gif", { type: "image/gif" }))).status).toBe(415);
   expect((await post(null, jpeg())).status).toBe(401);
   expect(blobs.size).toBe(0);
+});
+
+test("a public photo is served without looking up who is asking", async () => {
+  const url = await uploaded(real("alice"));
+  await attemptWith("alice", url, "community");
+  session.lookups = 0;
+  expect((await get(real("bob"), url)).status).toBe(200);
+  expect(session.lookups).toBe(0);
+});
+
+test("a creator's uploaded challenge cover is visible to fans", async () => {
+  await harness.db.insert(schema.users).values({ id: "soo-real", kind: "real", role: "creator", name: "Soo", identityId: "i-soo" });
+  const creator: Viewer = { id: "soo-real", name: "Soo", role: "creator", kind: "real", sandboxId: null };
+  const url = await uploaded(creator);
+  await harness.db.insert(schema.challenges).values({ id: "tea", creatorId: "soo-real", title: "Tea", short: "Tea", cover: url, status: "live" });
+  const res = await get(real("bob"), url);
+  expect(res.status).toBe(200);
+  expect(res.headers.get("cache-control")).toBe("public, max-age=31536000, immutable");
+});
+
+test("a challenge cover that points at someone else's photo does not expose it", async () => {
+  const url = await uploaded(real("alice"));
+  await attemptWith("alice", url, "private");
+  await harness.db.insert(schema.users).values({ id: "soo-real", kind: "real", role: "creator", name: "Soo", identityId: "i-soo" });
+  await harness.db.insert(schema.challenges).values({ id: "steal", creatorId: "soo-real", title: "T", short: "T", cover: url, status: "live" });
+  expect((await get(real("bob"), url)).status).toBe(404);
+});
+
+test("a demo Soo's cover is visible inside that sandbox only and never publicly cached", async () => {
+  await harness.db.insert(schema.users).values({ id: "A-soo", kind: "guest", role: "creator", name: "Soo", sandboxId: "A" });
+  const url = await uploaded({ id: "A-soo", name: "Soo", role: "creator", kind: "guest", sandboxId: "A" });
+  await harness.db.insert(schema.challenges).values({ id: "a-tea", creatorId: "A-soo", title: "Tea", short: "Tea", cover: url, status: "live" });
+  const mine = await get(guest("A"), url);
+  expect(mine.status).toBe(200);
+  expect(mine.headers.get("cache-control")).toBe("private, no-store");
+  expect((await get(guest("B"), url)).status).toBe(404);
+  expect((await get(real("bob"), url)).status).toBe(404);
 });

@@ -54,6 +54,9 @@ async function demoViewer(raw: string | undefined): Promise<Viewer | null> {
 
 async function upsertReal(identityId: string, email: string | null, name: string, creator: boolean): Promise<Viewer> {
   const role = creator ? "creator" : "fan";
+  // Most requests come from a known, unchanged user: read instead of writing on every call.
+  const [known] = await getDb().select().from(users).where(eq(users.identityId, identityId));
+  if (known && known.role === role && known.email === email && known.name === name) return toViewer(known);
   const [row] = await getDb()
     .insert(users)
     .values({ id: randomUUID(), kind: "real", role, identityId, email, name })
@@ -66,8 +69,17 @@ const localPart = (email: string | undefined) => (email ? email.split("@")[0] : 
 
 export async function getViewer(): Promise<Viewer | null> {
   const jar = await cookies();
-  const demo = await demoViewer(jar.get(DEMO_COOKIE)?.value);
-  if (demo) return demo;
+  const raw = jar.get(DEMO_COOKIE)?.value;
+  if (raw) {
+    const demo = await demoViewer(raw);
+    if (demo) return demo;
+    // Expired or tampered: clear it so the proxy stops treating the visitor as signed in.
+    try {
+      jar.delete(DEMO_COOKIE);
+    } catch {
+      // Cookies are read-only while rendering; the next server call or route clears it.
+    }
+  }
 
   const identity = await getUser().catch(() => null);
   if (identity) {

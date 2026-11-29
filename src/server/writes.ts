@@ -9,6 +9,7 @@ import type { Viewer } from "@/server/auth";
 import { visibleAuthor } from "@/server/db/visibility";
 import { isMember } from "@/server/membership";
 import { activeChallenges, toStudioChallenge } from "@/server/catalog";
+import { UPLOAD_KEY, UPLOAD_PREFIX } from "@/server/images";
 import { ownPrefix } from "@/server/storage";
 import { channelFor, openPoll, toSubmission } from "@/server/reads";
 import { CATEGORY_LABELS, isCalendarDate, koreanDate } from "@/lib/challenge-catalog";
@@ -16,10 +17,8 @@ import type { Category, ChatMessage, StudioChallenge, Submission } from "@/lib/t
 
 const { users, attempts, reactions, likes, votes, challenges, messages, messageHearts } = schema;
 
-const UPLOAD_PREFIX = "/api/uploads/";
-const uploadKey = /^(?:u|sandbox)\/[\w-]+\/[0-9a-f-]{36}\.(?:jpg|png|webp)$/;
 const localImage = z.string().max(300).refine((value) => {
-  if (value.startsWith(UPLOAD_PREFIX)) return uploadKey.test(value.slice(UPLOAD_PREFIX.length));
+  if (value.startsWith(UPLOAD_PREFIX)) return UPLOAD_KEY.test(value.slice(UPLOAD_PREFIX.length));
   return /^\/assets\/(?:[\w-]+\/)*[\w.-]+$/.test(value) && !value.split("/").some((p) => p === "." || p === "..");
 }, "Invalid image path");
 
@@ -149,6 +148,9 @@ export async function saveStudioChallenge(creator: Viewer, input: z.input<typeof
   const data = challengeInput.parse(input);
   if (data.status !== "draft" && (!data.title || !data.short || !data.cover)) throw new Error("A photo, a title and a short name are needed to publish");
   if (data.status === "scheduled" && !data.startsOn) throw new Error("Pick a start date");
+  if (data.cover.startsWith(UPLOAD_PREFIX) && !data.cover.slice(UPLOAD_PREFIX.length).startsWith(ownPrefix(creator))) {
+    throw new Error("Choose a photo you uploaded");
+  }
   const db = getDb();
   const values = {
     title: data.title || "Untitled challenge", short: data.short, categoryLabel: categoryLabel(data.category), cover: data.cover,

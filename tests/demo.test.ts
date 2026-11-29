@@ -137,3 +137,14 @@ test("cleanup removes expired sandboxes and their photos but keeps live ones", a
   expect([...blobs.keys()]).toEqual([`sandbox/${live.sandboxId}/b.jpg`]);
   expect(await db.select().from(rateHits)).toHaveLength(0);
 });
+
+test("starting a demo cleans up only a few expired sandboxes inline and leaves the rest to the daily job", async () => {
+  const { db } = harness;
+  for (let i = 0; i < 5; i++) {
+    const old = await startDemo();
+    await db.update(sandboxes).set({ expiresAt: new Date(Date.now() - 60_000) }).where(eq(sandboxes.id, old.sandboxId));
+  }
+  await start("198.51.100.9");
+  const expired = (await db.select().from(sandboxes)).filter((s) => s.expiresAt.getTime() < Date.now());
+  expect(expired).toHaveLength(2);
+});

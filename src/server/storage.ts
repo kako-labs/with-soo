@@ -11,7 +11,7 @@ export const MAX_IMAGE_BYTES = 4 * 1024 * 1024;
 const store = () => getStore({ name: process.env.UPLOADS_STORE || "uploads-preview", consistency: "strong" });
 
 /** Blobs key prefix owned by a viewer. */
-export const ownPrefix = (viewer: Viewer) =>
+export const ownPrefix = (viewer: Pick<Viewer, "id" | "kind" | "sandboxId">) =>
   viewer.kind === "guest" && viewer.sandboxId ? `sandbox/${viewer.sandboxId}/` : `u/${viewer.id}/`;
 
 export async function saveImage(data: Uint8Array, type: string, viewer: Viewer): Promise<{ key: string; url: string }> {
