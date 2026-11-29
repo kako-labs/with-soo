@@ -5,7 +5,11 @@ import { startTestDb } from "./helpers/db";
 
 const jar = vi.hoisted(() => new Map<string, string>());
 const identity = vi.hoisted(() => ({ user: null as null | { id: string; email?: string; name?: string; roles?: string[] } }));
-vi.mock("next/headers", () => ({ cookies: async () => ({ get: (name: string) => (jar.has(name) ? { value: jar.get(name) } : undefined) }) }));
+const deleted = vi.hoisted(() => [] as string[]);
+vi.mock("next/headers", () => ({ cookies: async () => ({
+  get: (name: string) => (jar.has(name) ? { value: jar.get(name) } : undefined),
+  delete: (name: string) => { deleted.push(name); jar.delete(name); },
+}) }));
 vi.mock("@netlify/identity", () => ({ getUser: async () => identity.user }));
 
 const { getViewer, currentUser, NotSignedInError } = await import("../src/server/auth");
@@ -77,4 +81,22 @@ test("DEV_FAKE_IDENTITY is ignored in production", async () => {
 test("currentUser throws NotSignedInError when nobody is signed in", async () => {
   await expect(currentUser()).rejects.toBeInstanceOf(NotSignedInError);
   await expect(currentUser()).rejects.toThrow("Not signed in");
+});
+
+test("a demo cookie whose sandbox is gone is cleared, so the next visit is not treated as signed in", async () => {
+  deleted.length = 0;
+  jar.set(DEMO_COOKIE, signDemoCookie({ sandboxId: "vanished", as: "fan" }));
+  expect(await getViewer()).toBeNull();
+  expect(deleted).toEqual([DEMO_COOKIE]);
+});
+
+test("an unchanged Identity user is not written again on every request", async () => {
+  identity.user = { id: "id-9", email: "same@example.com", name: "Same" };
+  await getViewer();
+  const insert = vi.spyOn(harness.db, "insert");
+  await getViewer();
+  expect(insert).not.toHaveBeenCalled();
+  insert.mockRestore();
+  identity.user = { id: "id-9", email: "same@example.com", name: "Renamed" };
+  expect(await getViewer()).toMatchObject({ name: "Renamed" });
 });
