@@ -27,7 +27,7 @@ export function SocialLogin({ onSignIn }: { onSignIn?: SocialSignIn }) {
     if (pending) return;
     setNotice("");
     if (!onSignIn) {
-      setNotice("Google sign-in is coming soon. You can keep exploring for now.");
+      setNotice("Google sign-in isn’t available yet.");
       return;
     }
     setPending(true);
@@ -46,30 +46,22 @@ export function SocialLogin({ onSignIn }: { onSignIn?: SocialSignIn }) {
         <Link href="/" className="login-brand" aria-label="with soo home">
           <Flower /><span>with <b>soo.</b></span>
         </Link>
-        <Link className="login-back" href="/">Back to exploring <span aria-hidden="true">↗</span></Link>
+        <Link className="login-back" href="/">Back to home <span aria-hidden="true">↗</span></Link>
       </header>
       <main id="main" className="login-main" tabIndex={-1}>
-        <div className="login-photo" aria-hidden="true">
-          <div className="login-photo-caption">
-            <span>A LITTLE MORE TOGETHER</span>
-            <p>A little of her day.<br /><em>A little of yours.</em></p>
-          </div>
-        </div>
+        <div className="login-photo" aria-hidden="true" />
         <section className="login-content" aria-labelledby="login-title">
           <div className="login-flower"><Flower /></div>
-          <p className="login-eyebrow">YOUR LITTLE CORNER</p>
-          <h1 id="login-title">Make yourself<br /><em>at home.</em></h1>
-          <p className="login-intro">Keep the little things you try.<br />Share a little of your day with Soo.</p>
+          <h1 id="login-title">Welcome to<br /><span>with soo.</span></h1>
+          <p className="login-intro">Save your photos and share<br />your day with Soo.</p>
           <button className="login-social" onClick={() => void signIn()} disabled={pending} aria-busy={pending} aria-describedby="login-notice">
             <GoogleMark /><span>{pending ? "Opening Google…" : "Continue with Google"}</span>
           </button>
-          <p className="login-account-note">New here or coming back? Start in the same place.</p>
+          <p className="login-account-note">Sign in or create an account with Google.</p>
           <p id="login-notice" className="login-notice" role="status" aria-live="polite">{notice}</p>
-          <div className="login-divider"><span>or take a little look first</span></div>
-          <Link className="login-explore" href="/">Explore with soo <span aria-hidden="true">→</span></Link>
+          <Link className="login-explore" href="/">Browse without signing in <span aria-hidden="true">→</span></Link>
         </section>
       </main>
-      <footer className="login-footer">Small things, worth keeping.</footer>
     </div>
   );
 }

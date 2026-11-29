@@ -112,3 +112,14 @@ Windows의 Ego Lite에서 별도 QA SQLite/사진 경로로 프로덕션 서버�
 - Google OAuth 실제 로그인, 주입된 외부 인증 콜백의 성공·실패 흐름, 결제, 실기기 OS 창·키보드·Safari는 이번 검증 대상이 아닙니다. 실제 Google 인증 연결 후 팀원이 인수 검증합니다.
 
 [Google 로그인 모바일 화면](screenshots/google-login-mobile.png)
+
+## 로그인 사진·가독성 수정 — 2026-11-29
+
+사용자 피드백 원문: “얼굴이 조금 예쁘게 잘 나온 걸로 해줘. … 그리고 이 글씨 있는 것들도 잘 안 읽히고 별로잉ㄴ 거 같아. 수정해줘”.
+
+- 기존 말하는 순간의 근접 사진을 공식 LOVE SOO 채널의 미소 짓는 식탁 사진으로 교체했습니다. 원본은 보정하지 않았으며 CSS로 화면별 구도만 조절합니다. 로그인 화면에만 사용하고 기존 앱 사진은 바꾸지 않았습니다.
+- 출처: https://www.youtube.com/watch?v=ceZUlUAwB94 (공식 LOVE SOO 채널, “Back in My Korean Kitchen Again.. 🥰 Korean Table (밥상)”). 원본 썸네일: https://i.ytimg.com/vi/ceZUlUAwB94/maxresdefault.jpg . 저장: `public/assets/soo-login.jpg`, SHA-256 `52ed25e5aa7805207edfEce59e6ee85df8c7091158fb28ac8c935fbef7fc3a1c`.
+- 사진 위 문구, 작은 대문자 문구, 기울임 제목과 구분선 문구·푸터를 제거했습니다. 제목은 “Welcome to with soo.”, 본문·Google 버튼은 모바일 16px, 안내는 짧고 진하게 표시합니다.
+- 데스크톱/390px 최종 캡처를 열어 사진 구도와 글씨를 확인했습니다. 320/360/430px에서 버튼 안내까지 표시해 문서 폭이 화면 폭과 일치함을 확인했고, 320px 안내 캡처도 직접 확인했습니다.
+- 전체 테스트: 59개 통과, 건너뜀 없음. 린트 오류 0개/기존 참고용 JS 경고 3개. TypeScript 포함 빌드 성공(13개 라우트). 로그인 UI의 사진·문구·CSS 수정이며 저장 기능은 변경하지 않았으므로 이전 HTTP smoke는 이번에 다시 실행하지 않았습니다.
+- Google 인증 연결은 여전히 팀원 담당입니다. 이번 변경도 실제 인증·결제를 추가하지 않습니다.
