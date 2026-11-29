@@ -22,7 +22,8 @@ test("a demo cookie or an Identity session lets the page render", () => {
 
 test("the proxy never runs for the sign-in page, APIs or static files", () => {
   const pattern = new RegExp(`^${(config.matcher as string[])[0]}$`);
-  for (const path of ["/login", "/api/demo", "/api/uploads/u/x/y.jpg", "/_next/static/a.js", "/assets/walk.jpg", "/favicon.ico"]) {
+  for (const path of ["/login", "/api/demo", "/api/uploads/u/x/y.jpg", "/_next/static/a.js", "/assets/walk.jpg", "/favicon.ico",
+    "/.netlify/identity/authorize", "/.netlify/identity/user", "/.netlify/identity/settings", "/.netlify/images"]) {
     expect(pattern.test(path), path).toBe(false);
   }
   expect(pattern.test("/together")).toBe(true);

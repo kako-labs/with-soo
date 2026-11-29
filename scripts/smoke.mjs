@@ -22,6 +22,8 @@ async function step(name, path, init, expectStatus) {
 }
 
 await step("health", "/api/health", {}, 200);
+// Google sign-in depends on Netlify Identity's own endpoints being reachable without a session.
+await step("identity settings", "/.netlify/identity/settings", {}, 200);
 await step("start demo", "/api/demo", { method: "POST" }, 303);
 if (!cookie) {
   console.log("FAIL start demo: no demo cookie");
