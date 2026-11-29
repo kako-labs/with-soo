@@ -13,6 +13,7 @@ export function proxy(request: NextRequest) {
 }
 
 export const config = {
-  // App pages only: not /login, APIs, Next internals or files with an extension.
-  matcher: ["/((?!login|api/|_next/|assets/|favicon\\.ico|.*\\.\\w+$).*)"],
+  // App pages only: not /login, APIs, Netlify platform endpoints (Identity, Image CDN),
+  // Next internals or files with an extension.
+  matcher: ["/((?!login|api/|\\.netlify/|_next/|assets/|favicon\\.ico|.*\\.\\w+$).*)"],
 };
