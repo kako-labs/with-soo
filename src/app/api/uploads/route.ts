@@ -1,11 +1,13 @@
 // POST /api/uploads (form-data "file") → { url }. The browser shrinks photos to a
 // 1280px JPEG first (components/compose/prepareImage.ts).
 import { getViewer } from "@/server/auth";
+import { hit } from "@/server/rate-limit";
 import { IMAGE_TYPES, MAX_IMAGE_BYTES, saveImage } from "@/server/storage";
 
 export async function POST(req: Request) {
   const viewer = await getViewer();
   if (!viewer) return Response.json({ error: "Sign in to share a photo" }, { status: 401 });
+  if (!(await hit(`upload:${viewer.id}`, 20, 600))) return Response.json({ error: "Too many photos at once. Try again soon." }, { status: 429 });
   const form = await req.formData().catch(() => null);
   const file = form?.get("file");
   if (!(file instanceof File)) return Response.json({ error: "No photo" }, { status: 400 });

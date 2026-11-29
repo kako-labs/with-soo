@@ -3,7 +3,7 @@
 // Server functions the screens call. Each one checks who is calling (auth.ts) — server
 // functions can be POSTed from outside the app — then delegates to the read/write modules.
 import { z } from "zod";
-import { currentUser, getViewer, requireCreator } from "@/server/auth";
+import { currentUser, getViewer, requireCreator, type Viewer } from "@/server/auth";
 import { cancelDemoSubscription, isMember } from "@/server/membership";
 import { getPaymentProvider } from "@/server/payments/stripe";
 import { limit } from "@/server/rate-limit";
@@ -13,6 +13,13 @@ import { channels } from "@/lib/mock/chat";
 import type { ChatMessage, PreviewState, StudioChallenge, StudioRecord, StudioStats, Submission } from "@/lib/types";
 
 const channelId = z.string().refine((id) => channels.some((c) => c.id === id), "Unknown channel");
+
+/** Every write counts against one per-user budget: 30 per minute. */
+async function writer(who: Promise<Viewer>): Promise<Viewer> {
+  const viewer = await who;
+  await limit(`write:${viewer.id}`, 30, 60);
+  return viewer;
+}
 
 /** Lounge is for Circle members only (11/25). */
 async function requireMember() {
@@ -49,11 +56,11 @@ export async function loadChannel(channel: string): Promise<ChatMessage[]> {
 }
 
 export async function toggleLike(postId: string): Promise<boolean> {
-  return writes.toggleLike(await currentUser(), postId);
+  return writes.toggleLike(await writer(currentUser()), postId);
 }
 
 export async function castVote(optionId: string): Promise<void> {
-  return writes.castVote(await currentUser(), optionId);
+  return writes.castVote(await writer(currentUser()), optionId);
 }
 
 /** Joining goes to checkout; membership turns on only when the provider's webhook confirms it. */
@@ -73,27 +80,27 @@ export async function leaveCircle(): Promise<{ redirect: string | null }> {
 }
 
 export async function addAttempt(input: z.input<typeof writes.attemptInput>): Promise<Submission> {
-  return writes.addAttempt(await currentUser(), input);
+  return writes.addAttempt(await writer(currentUser()), input);
 }
 
 /** recordId is "local:<attemptId>" as returned by loadCreatorQueue. */
 export async function sendReply(recordId: string, text: string): Promise<void> {
-  return writes.sendReply(await requireCreator(), recordId, text);
+  return writes.sendReply(await writer(requireCreator()), recordId, text);
 }
 
 export async function saveStudioChallenge(input: z.input<typeof writes.challengeInput>): Promise<StudioChallenge> {
-  return writes.saveStudioChallenge(await requireCreator(), input);
+  return writes.saveStudioChallenge(await writer(requireCreator()), input);
 }
 
 export async function deleteStudioChallenge(id: string): Promise<void> {
-  return writes.deleteStudioChallenge(await requireCreator(), id);
+  return writes.deleteStudioChallenge(await writer(requireCreator()), id);
 }
 
 export async function toggleMessageHeart(messageId: string): Promise<boolean> {
-  return writes.toggleMessageHeart(await currentUser(), messageId);
+  return writes.toggleMessageHeart(await writer(currentUser()), messageId);
 }
 
 export async function sendMessage(input: z.input<typeof writes.messageInput>): Promise<ChatMessage> {
   channelId.parse(input.channel);
-  return writes.sendMessage(await currentUser(), input);
+  return writes.sendMessage(await writer(currentUser()), input);
 }
