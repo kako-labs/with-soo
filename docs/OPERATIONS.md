@@ -5,7 +5,7 @@ How the service stays up, ships changes and is watched. Items are configured in 
 ## Scaling
 
 - **Stateless servers.** Sessions live in cookies (Netlify Identity, signed demo cookie), photos in Netlify Blobs, data in Netlify Database. Netlify runs the Next.js server as functions that scale with concurrent requests; nothing is pinned to one machine.
-- **CDN first.** Netlify's edge stores every static file: hashed Next.js bundles are served `public, max-age=31536000, immutable`; sample photos under `/assets` are edge-cached and revalidated by ETag (`max-age=0, must-revalidate`); public user photos from `/api/uploads` are served `public, max-age=31536000, immutable`, private ones `private, no-store`.
+- **CDN first.** Netlify's edge stores every static file: hashed Next.js bundles are served `public, max-age=31536000, immutable`; sample photos under `/assets` are recompressed (long side ≤1200 px) and served `public, max-age=86400, stale-while-revalidate=604800` (`netlify.toml`); public user photos from `/api/uploads` are served `public, max-age=31536000, immutable`, private ones `private, no-store`.
 - **Database.** Postgres on Netlify Database. On the current Free plan it runs at a fixed 1 compute unit and sleeps after 5 minutes idle. Before a creator promotion we move to a paid plan, which enables auto-scaling (up to 4 CU on Personal, 16 on Pro) and removes the monthly compute cap.
 
 ## CI/CD

@@ -8,3 +8,9 @@
 
 [build.environment]
   NODE_VERSION = "24"
+
+# Sample photos and fonts rarely change: let browsers keep them a day and refresh in the background.
+[[headers]]
+  for = "/assets/*"
+  [headers.values]
+    Cache-Control = "public, max-age=86400, stale-while-revalidate=604800"
