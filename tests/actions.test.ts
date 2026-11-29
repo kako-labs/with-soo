@@ -68,7 +68,7 @@ test("custom publish → photo → Inbox → reply → fan state, preserving arc
   as("soo");
   const created = await actions.saveStudioChallenge(challenge);
   as("alice");
-  expect((await actions.loadState()).challenges[0].id).toBe(created.id);
+  expect((await actions.loadState())!.challenges[0].id).toBe(created.id);
   await join("alice");
   const saved = await actions.addAttempt({ ...attempt, challenge: created.id });
   expect(saved).toMatchObject({ challenge: created.id, title: "Tea time", request: true });
@@ -76,12 +76,12 @@ test("custom publish → photo → Inbox → reply → fan state, preserving arc
   expect((await actions.loadCreatorQueue()).records).toContainEqual(expect.objectContaining({ id: `local:${saved.id}`, challenge: created.id }));
   await actions.sendReply(`local:${saved.id}`, "Your quiet moment matters.");
   as("alice");
-  expect((await actions.loadState()).creatorReplies[`local:${saved.id}`]).toBe("Your quiet moment matters.");
+  expect((await actions.loadState())!.creatorReplies[`local:${saved.id}`]).toBe("Your quiet moment matters.");
   as("soo");
   await actions.deleteStudioChallenge(created.id);
   expect((await actions.loadStudioStats()).photosChallengeTitles[created.id]).toBe("Tea time");
   as("alice");
-  expect((await actions.loadState()).submissions[0].title).toBe("Tea time");
+  expect((await actions.loadState())!.submissions[0].title).toBe("Tea time");
   await expect(actions.addAttempt({ ...attempt, challenge: created.id })).rejects.toThrow(/available/i);
 });
 
@@ -177,7 +177,7 @@ test.each([
   const created = await actions.saveStudioChallenge({ ...challenge, category });
   expect(created.category).toBe(label);
   expect((await actions.loadStudioChallenges()).find((row) => row.id === created.id)?.category).toBe(label);
-  expect((await actions.loadState()).challenges.find((row) => row.id === created.id)).toMatchObject({ categoryLabel: label, category: group });
+  expect((await actions.loadState())!.challenges.find((row) => row.id === created.id)).toMatchObject({ categoryLabel: label, category: group });
 });
 
 test("rejects hidden, future and invalid-calendar challenges even through direct actions", async () => {
@@ -187,7 +187,7 @@ test("rejects hidden, future and invalid-calendar challenges even through direct
   const due = await actions.saveStudioChallenge({ ...challenge, status: "scheduled", startsOn: koreanDate() });
   await expect(actions.saveStudioChallenge({ ...challenge, status: "scheduled", startsOn: "2026-02-31" })).rejects.toThrow();
   as("alice");
-  const catalog = (await actions.loadState()).challenges.map((c) => c.id);
+  const catalog = (await actions.loadState())!.challenges.map((c) => c.id);
   expect(catalog).not.toContain(draft.id);
   expect(catalog).not.toContain(future.id);
   expect(catalog).toContain(due.id);
@@ -203,7 +203,7 @@ test("public posts and likes cross fan sessions without exposing private posts o
   as("soo");
   await actions.sendReply(`local:${hidden.id}`, "Private reply");
   as("bob");
-  const other = await actions.loadState();
+  const other = (await actions.loadState())!;
   expect(other.submissions).toEqual([]);
   expect(other.community.some((p) => p.id === hidden.id)).toBe(false);
   expect(other.creatorReplies[`local:${hidden.id}`]).toBeUndefined();
@@ -211,9 +211,9 @@ test("public posts and likes cross fan sessions without exposing private posts o
   await expect(actions.toggleLike(hidden.id)).rejects.toThrow(/public/i);
   await expect(actions.toggleLike("missing-post")).rejects.toThrow();
   expect(await actions.toggleLike(shared.id)).toBe(true);
-  expect((await actions.loadState()).community.find((p) => p.id === shared.id)?.likes).toBe(1);
+  expect((await actions.loadState())!.community.find((p) => p.id === shared.id)?.likes).toBe(1);
   as("alice");
-  expect((await actions.loadState()).community.find((p) => p.id === shared.id)).toMatchObject({ mine: true, likes: 1 });
+  expect((await actions.loadState())!.community.find((p) => p.id === shared.id)).toMatchObject({ mine: true, likes: 1 });
 });
 
 test("server enforces member reply requests and Lounge membership/attachment ownership", async () => {
@@ -246,7 +246,7 @@ test("retry links, votes and public likes are stored", async () => {
   expect(second.parentId).toBe(first.id);
   await actions.toggleLike(first.id);
   await actions.castVote("walk");
-  const state = await actions.loadState();
+  const state = (await actions.loadState())!;
   expect(state.vote).toBe("walk");
   expect(state.likes).toContain(first.id);
   expect(state.submissions.find((s) => s.id === second.id)?.parentId).toBe(first.id);
@@ -258,7 +258,7 @@ test("castVote changes the vote within the open poll", async () => {
   await join("alice");
   await actions.castVote("walk");
   await actions.castVote("note");
-  expect((await actions.loadState()).vote).toBe("note");
+  expect((await actions.loadState())!.vote).toBe("note");
   expect(await db().select().from(votes).where(eq(votes.userId, "alice"))).toHaveLength(1);
   await expect(actions.castVote("swim")).rejects.toThrow();
 });
@@ -277,7 +277,8 @@ test("stats count real records only and group daily photos using Korean dates", 
 
 test("signed-out callers are refused everywhere", async () => {
   as(null);
-  await expect(actions.loadState()).rejects.toThrow("Not signed in");
+  // The first load of a signed-out visitor is not an error (it would flood logs and Sentry).
+  expect(await actions.loadState())!.toBeNull();
   await expect(actions.addAttempt(attempt)).rejects.toThrow("Not signed in");
   await expect(actions.saveStudioChallenge(challenge)).rejects.toThrow("Not signed in");
   as("alice");
@@ -300,9 +301,9 @@ test("a personal fan snapshot never includes replies to unrelated private sample
   as("soo");
   await actions.sendReply("local:st-elaine", "This note is just for Elaine");
   as("alice");
-  expect((await actions.loadState()).creatorReplies).toEqual({});
+  expect((await actions.loadState())!.creatorReplies).toEqual({});
   as("bob");
-  expect((await actions.loadState()).creatorReplies).toEqual({});
+  expect((await actions.loadState())!.creatorReplies).toEqual({});
 });
 
 test("a demo Soo cannot reply to a real fan's attempt", async () => {
