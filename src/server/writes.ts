@@ -9,6 +9,7 @@ import type { Viewer } from "@/server/auth";
 import { visibleAuthor } from "@/server/db/visibility";
 import { isMember } from "@/server/membership";
 import { activeChallenges, toStudioChallenge } from "@/server/catalog";
+import { ownPrefix } from "@/server/storage";
 import { channelFor, openPoll, toSubmission } from "@/server/reads";
 import { CATEGORY_LABELS, isCalendarDate, koreanDate } from "@/lib/challenge-catalog";
 import type { Category, ChatMessage, StudioChallenge, Submission } from "@/lib/types";
@@ -22,9 +23,6 @@ const localImage = z.string().max(300).refine((value) => {
   return /^\/assets\/(?:[\w-]+\/)*[\w.-]+$/.test(value) && !value.split("/").some((p) => p === "." || p === "..");
 }, "Invalid image path");
 
-/** The Blobs key prefix a viewer may attach photos from. */
-export const uploadPrefixFor = (viewer: Viewer) =>
-  viewer.kind === "guest" && viewer.sandboxId ? `sandbox/${viewer.sandboxId}/` : `u/${viewer.id}/`;
 
 async function requireMember(viewer: Viewer) {
   if (!(await isMember(viewer.id))) throw new Error("Circle members only");
@@ -85,7 +83,7 @@ export async function addAttempt(viewer: Viewer, input: z.input<typeof attemptIn
   const challenge = (await activeChallenges(viewer)).find((c) => c.id === data.challenge);
   if (!challenge) throw new Error("This challenge is not available for participation");
   const imageKey = data.image.startsWith(UPLOAD_PREFIX) ? data.image.slice(UPLOAD_PREFIX.length) : null;
-  if (imageKey && !imageKey.startsWith(uploadPrefixFor(viewer))) throw new Error("Choose a photo you uploaded");
+  if (imageKey && !imageKey.startsWith(ownPrefix(viewer))) throw new Error("Choose a photo you uploaded");
 
   // A retry links to the newest earlier attempt at the same challenge.
   const [parent] = await db.select({ id: attempts.id }).from(attempts)
