@@ -21,7 +21,7 @@ netlify database migrations apply     # 다른 터미널에서, 처음과 마이
 ```
 
 - 로그인 화면의 **Try the demo**를 누르면 방문자 전용 데모(가상 팬 Olivia의 기록 복사본)로 들어갑니다. 화면 아래 **Soo's studio (demo)**로 SOO 관리자 화면도 볼 수 있습니다.
-- Google 로그인(Netlify Identity)은 로컬에서 동작하지 않습니다. 배포 미리보기에서 확인하세요. 로컬에서 로그인한 사용자처럼 보려면 `.env`에 `DEV_FAKE_IDENTITY=you@example.com`.
+- Google 로그인(Netlify Identity)은 로컬에서 동작하지 않습니다(미리보기 배포도 없음). 운영 주소에서 확인하세요. 로컬에서 로그인한 사용자처럼 보려면 `.env`에 `DEV_FAKE_IDENTITY=you@example.com`.
 
 ```bash
 npm test          # Vitest (테스트마다 메모리 Postgres를 띄움)

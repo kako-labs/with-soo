@@ -5,19 +5,21 @@ How the service stays up, ships changes and is watched. Items are configured in 
 ## Scaling
 
 - **Stateless servers.** Sessions live in cookies (Netlify Identity, signed demo cookie), photos in Netlify Blobs, data in Netlify Database. Netlify runs the Next.js server as functions that scale with concurrent requests; nothing is pinned to one machine.
-- **CDN first.** Static assets, sample photos and public user photos are served from Netlify's CDN with long-lived cache headers (`public, max-age=31536000, immutable`).
+- **CDN first.** Netlify's edge stores every static file: hashed Next.js bundles are served `public, max-age=31536000, immutable`; sample photos under `/assets` are edge-cached and revalidated by ETag (`max-age=0, must-revalidate`); public user photos from `/api/uploads` are served `public, max-age=31536000, immutable`, private ones `private, no-store`.
 - **Database.** Postgres on Netlify Database. On the current Free plan it runs at a fixed 1 compute unit and sleeps after 5 minutes idle. Before a creator promotion we move to a paid plan, which enables auto-scaling (up to 4 CU on Personal, 16 on Pro) and removes the monthly compute cap.
 
 ## CI/CD
 
 | Stage | What runs | Where |
 |---|---|---|
-| Pull request | `next typegen` → `tsc --noEmit` → ESLint → Vitest (115 tests, each file on an in-memory Postgres with all migrations) → `next build` | `.github/workflows/ci.yml` (`checks`) |
+| Pull request | `next typegen` → `tsc --noEmit` → ESLint → Vitest (121 tests, each file on an in-memory Postgres with all migrations) → `next build` | `.github/workflows/ci.yml` (`checks`) |
 | Merge to `main` | checks → `netlify deploy --build --prod` → smoke test → deep health check | `.github/workflows/ci.yml` (`deploy`) |
 | Database migrations | Applied by Netlify immediately before the new deploy is published; a failed migration blocks publishing | `netlify/database/migrations/` |
 | Dependencies | Dependabot weekly, minor and patch updates only | `.github/dependabot.yml` |
 
-The production smoke test (`scripts/smoke.mjs`) checks health, starts a demo, opens the fan app, the photo wall and Soo's studio, and leaves the demo.
+The production smoke test (`scripts/smoke.mjs`) checks health and the Netlify Identity endpoint (Google sign-in), starts a demo, opens the fan app, the photo wall and Soo's studio, and leaves the demo.
+
+There are no per-PR preview deploys: Netlify builds private organization repositories from Git only on paid plans, so deploys run from CI with the Netlify CLI. Changes are previewed locally with `netlify dev` (local Postgres, same migrations); creator flows are exercised through a demo sandbox's Soo.
 
 > **Note (Nov 30 – Dec 2):** the organization's GitHub Actions minutes ran out for the month. Until they reset, the same pipeline runs locally with `npm run release` (`scripts/release.mjs`): it only deploys a clean `main` that equals `origin/main`, then runs the same checks, deploy, smoke test and deep health check.
 
@@ -34,10 +36,11 @@ The production smoke test (`scripts/smoke.mjs`) checks health, starts a demo, op
 ## Resilience
 
 - **Load test** (`scripts/load/k6-demo.js`, 2026-11-30, production, 50 virtual users for 2 minutes from one machine): 10,762 requests at 71 req/s; successful responses p50 151 ms, p95 484 ms; no function errors. About 26 % of requests failed at the network level (connection timeouts, TLS resets): Netlify's edge protection throttled the single source address and released it within minutes. Real traffic from a promotion arrives from many addresses; future tests should run distributed or at a lower per-source rate.
-- **Rate limits** in the app (Postgres-backed): demo start 5/hour per IP, writes 30/minute per user, uploads 20 per 10 minutes per user, checkout 5 per 10 minutes per user.
+- **Rate limits** in the app (Postgres-backed): demo start 20/hour per IP (over the limit, visitors return to the sign-in page with a notice), writes 30/minute per user, uploads 20 per 10 minutes per user, checkout 5 per 10 minutes per user.
 - **Idempotency.** Photo posts, lounge messages and challenge creation reuse a client request id, so a retried request never duplicates; Stripe webhooks are applied once per event and in order.
 - **Rollback.** Netlify → Deploys → choose a previous deploy → **Publish deploy** (instant, no credits). Migrations are additive only (expand → migrate → contract), so older code keeps working against a newer schema; the database itself is never rolled back.
-- **Demo cleanup.** Expired sandboxes are removed when a new demo starts and by a daily scheduled function (18:00 UTC); both delete database rows by cascade and photos by key prefix.
+- **Demo cleanup.** Expired sandboxes are removed when a new demo starts and by a daily scheduled function (18:00 UTC): test-mode Stripe subscriptions a demo visitor started are cancelled, photos are deleted by key prefix, and database rows by cascade. Webhook events for users that no longer exist are acknowledged and skipped.
+- **Sessions.** The browser restores the Identity session on load and refreshes the 1-hour token automatically; a server call or upload that still fails because the token expired is retried once after a refresh.
 
 ## Maintenance
 

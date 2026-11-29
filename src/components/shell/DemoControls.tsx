@@ -5,6 +5,7 @@
 import Link from "next/link";
 import { useState } from "react";
 import { usePreview } from "@/lib/preview-state";
+import { signOut } from "@/lib/identity-client";
 
 export function DemoBanner() {
   const { state } = usePreview();
@@ -42,4 +43,22 @@ export function DemoSwitch({ to, children }: { to: "fan" | "creator"; children: 
     return <Link className="studio-switch" href={to === "fan" ? "/" : "/studio"}>{children}</Link>;
   }
   return null;
+}
+
+/** Sign-out for signed-in (Google) users; demo visitors leave with "Exit demo". */
+export function SignOutButton() {
+  const { state } = usePreview();
+  const [leaving, setLeaving] = useState(false);
+  if (state.viewer?.kind !== "real") return null;
+  async function leave() {
+    setLeaving(true);
+    await signOut();
+    // eslint-disable-next-line @next/next/no-location-assign-relative-destination
+    window.location.assign("/login");
+  }
+  return (
+    <button type="button" className="text-button" onClick={() => void leave()} disabled={leaving}>
+      {leaving ? "Signing out…" : "Sign out"}
+    </button>
+  );
 }
