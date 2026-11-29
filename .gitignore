@@ -47,3 +47,6 @@ next-env.d.ts
 *.sqlite-shm
 *.sqlite-wal
 !.env.example
+
+# Local Netlify folder
+.netlify
