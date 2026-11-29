@@ -50,9 +50,13 @@ export const challenges = pgTable(
     short: text("short").notNull(),
     categoryLabel: text("category_label").notNull().default("In the kitchen"),
     cover: text("cover").notNull().default(""),
+    /** Hero photo on Today (starter challenges show Soo); falls back to cover. */
+    image: text("image").notNull().default(""),
     timeLabel: text("time_label").notNull().default(""),
     description: text("description").notNull().default(""),
+    tinyLabel: text("tiny_label").notNull().default(""),
     tinyText: text("tiny_text").notNull().default(""),
+    fullLabel: text("full_label").notNull().default(""),
     fullText: text("full_text").notNull().default(""),
     ingredients: jsonb("ingredients").$type<Ingredient[]>().notNull().default([]),
     steps: jsonb("steps").$type<string[]>().notNull().default([]),

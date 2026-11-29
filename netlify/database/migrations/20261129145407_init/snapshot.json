@@ -1,7 +1,7 @@
 {
   "version": "8",
   "dialect": "postgres",
-  "id": "69be47bd-34cb-4fe2-9876-999fd4fdb3ee",
+  "id": "ea7b0db7-ef9c-4cf0-9297-a0be3db6b32f",
   "prevIds": [
     "00000000-0000-0000-0000-000000000000"
   ],
@@ -390,6 +390,19 @@
       "default": "''",
       "generated": null,
       "identity": null,
+      "name": "image",
+      "entityType": "columns",
+      "schema": "public",
+      "table": "challenges"
+    },
+    {
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": "''",
+      "generated": null,
+      "identity": null,
       "name": "time_label",
       "entityType": "columns",
       "schema": "public",
@@ -416,7 +429,33 @@
       "default": "''",
       "generated": null,
       "identity": null,
+      "name": "tiny_label",
+      "entityType": "columns",
+      "schema": "public",
+      "table": "challenges"
+    },
+    {
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": "''",
+      "generated": null,
+      "identity": null,
       "name": "tiny_text",
+      "entityType": "columns",
+      "schema": "public",
+      "table": "challenges"
+    },
+    {
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": "''",
+      "generated": null,
+      "identity": null,
+      "name": "full_label",
       "entityType": "columns",
       "schema": "public",
       "table": "challenges"
