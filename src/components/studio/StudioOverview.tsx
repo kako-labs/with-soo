@@ -49,9 +49,13 @@ export function StudioOverview() {
   const mostVotes = Math.max(0, ...votes.map((v) => v.count));
   const photoDays = stats?.dailyPhotos ?? [];
   const lastWeekPhotos = photoDays.reduce((sum, day) => sum + day.count, 0);
+  const sample = stats?.sample;
+  const lastRevenue = sample ? sample.revenue[sample.revenue.length - 1] : 0;
   const series: Record<Metric, { label: string; value: string; caption: string }> = {
-    revenue: { label: "Revenue / month", value: "—", caption: "Billing unavailable" },
-    members: { label: "Circle members", value: stats ? fmt(stats.members) : "—", caption: "Current members" },
+    revenue: sample
+      ? { label: "Revenue / month", value: "$" + fmt(lastRevenue), caption: "Sample · members × $3.99" }
+      : { label: "Revenue / month", value: "—", caption: "Billing unavailable" },
+    members: { label: "Circle members", value: stats ? fmt(stats.members) : "—", caption: sample ? "Sample + this demo" : "Current members" },
     photos: { label: "Photos / last 7 days", value: stats ? fmt(lastWeekPhotos) : "—", caption: stats ? `${fmt(stats.photos)} all time` : "Korea time" },
   };
 
@@ -93,6 +97,8 @@ export function StudioOverview() {
           </div>
           {metric === "photos" && photoDays.length ? (
             <AreaChart values={photoDays.map((d) => d.count)} labels={photoDays.map((d) => dayLabel(d.date))} />
+          ) : sample && metric !== "photos" ? (
+            <AreaChart values={metric === "revenue" ? sample.revenue : sample.members} labels={sample.months} />
           ) : (
             <p className="area-unavailable">
               {metric === "revenue" ? "Revenue will be available when billing is connected."

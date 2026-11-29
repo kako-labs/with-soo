@@ -8,6 +8,7 @@ import { pickNote, realOnly, visibleAuthor, type NoteCandidate } from "@/server/
 import { isMember, membersAmong } from "@/server/membership";
 import { activeChallenges, toStudioChallenge, visibleChallenges } from "@/server/catalog";
 import { koreanDate } from "@/lib/challenge-catalog";
+import { overviewSample } from "@/lib/studio-sample";
 import type {
   ChatMessage, CommunityPost, Poll, PostKind, PreviewState, StudioChallenge, StudioRecord, StudioStats, Submission,
 } from "@/lib/types";
@@ -155,7 +156,28 @@ export async function studioStatsFor(viewer: Viewer): Promise<StudioStats> {
     const date = koreanDate(today - (6 - i) * 86_400_000);
     return { date, count: dailyCounts[date] ?? 0 };
   });
-  return { votes: votesByOption, members: members.size, photos: photos.length, photosByChallenge, photosChallengeTitles, dailyPhotos };
+  const stats: StudioStats = { votes: votesByOption, members: members.size, photos: photos.length, photosByChallenge, photosChallengeTitles, dailyPhotos };
+  return viewer.kind === "guest" ? withSample(stats) : stats;
+}
+
+const addCounts = (a: Record<string, number>, b: Record<string, number>): Record<string, number> =>
+  Object.fromEntries([...new Set([...Object.keys(a), ...Object.keys(b)])].map((k) => [k, (a[k] ?? 0) + (b[k] ?? 0)]));
+
+/** Demo studio: sample business numbers plus what this sandbox did, so the screen looks like a running service. */
+function withSample(stats: StudioStats): StudioStats {
+  const s = overviewSample;
+  const last = s.members.length - 1;
+  const members = s.members.map((m, i) => (i === last ? m + stats.members : m));
+  const samplePhotos = Object.values(s.photosByChallenge).reduce((a, b) => a + b, 0);
+  return {
+    ...stats,
+    members: members[last],
+    votes: addCounts(s.votes, stats.votes),
+    photosByChallenge: addCounts(s.photosByChallenge, stats.photosByChallenge),
+    photos: stats.photos + samplePhotos,
+    dailyPhotos: stats.dailyPhotos.map((d, i) => ({ ...d, count: d.count + (s.dailyPhotos[i] ?? 0) })),
+    sample: { months: s.months, members, revenue: members.map((m) => Math.round(m * s.price)) },
+  };
 }
 
 export async function studioChallengesFor(viewer: Viewer): Promise<StudioChallenge[]> {

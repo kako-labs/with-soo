@@ -75,7 +75,8 @@ test("a demo visitor never sees real users' photos, sent requests, votes or loun
   expect((await loadStateFor(A)).community.map((p) => p.id)).not.toContain("r-photo");
   expect((await creatorQueueFor(A_SOO)).records.map((r) => r.id)).not.toContain("local:r-photo");
   expect((await channelFor(A, "lounge")).map((m) => m.id)).not.toContain("r-msg");
-  expect((await studioStatsFor(A_SOO)).votes).toEqual({});
+  // Only the sample votes; the real user's vote for "note" must not leak in (it would make it 288).
+  expect((await studioStatsFor(A_SOO)).votes).toEqual({ walk: 412, note: 287 });
 });
 
 test("real users never see guest content", async () => {
@@ -111,4 +112,15 @@ test("loadState reports membership and the open poll", async () => {
   const state = await loadStateFor(REAL);
   expect(state.vote).toBe("note");
   expect(state.poll?.options.map((o) => o.id)).toEqual(["walk", "note"]);
+});
+
+test("a demo Soo sees sample business numbers on top of the sandbox, a real creator does not", async () => {
+  const demo = await studioStatsFor(A_SOO);
+  expect(demo.sample?.months).toHaveLength(6);
+  expect(demo.sample?.members.at(-1)).toBe(1284);
+  expect(demo.members).toBeGreaterThanOrEqual(1284);
+  expect(demo.votes.walk).toBeGreaterThanOrEqual(412);
+  const real = await studioStatsFor(REAL_SOO);
+  expect(real.sample).toBeUndefined();
+  expect(real.members).toBe(1);
 });

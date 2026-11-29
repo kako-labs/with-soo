@@ -128,6 +128,8 @@ export interface StudioStats {
   photosChallengeTitles: Record<string, string>;
   /** Seven calendar days in Asia/Seoul, oldest first. */
   dailyPhotos: { date: string; count: number }[];
+  /** Demo studio only: sample monthly history, labelled "Sample" on screen. */
+  sample?: { months: string[]; members: number[]; revenue: number[] };
 }
 
 /** 지금 사용자의 화면 상태 (서버 DB에서 읽음: src/server/actions.ts loadState) */
