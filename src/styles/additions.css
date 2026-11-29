@@ -57,3 +57,23 @@
 .studio-switch-form { display: inline; margin: 0; }
 button.studio-switch { background: none; border: 0; padding: 0; font: inherit; color: inherit; cursor: pointer; }
 button.login-explore { width: 100%; border: 0; font-family: inherit; cursor: pointer; }
+
+/* Netlify "Powered by Netlify" badge (Free plan, fixed bottom-right, above the page).
+   NetlifyBadgeSpace sets data-nl-badge="on" while it is present; keep tappable UI above it. */
+:root { --nl-badge-space: 0px; }
+:root[data-nl-badge="on"] { --nl-badge-space: 64px; }
+.mobile-nav { padding-bottom: calc(9px + env(safe-area-inset-bottom) + var(--nl-badge-space)); }
+.mobile-join { bottom: calc(79px + env(safe-area-inset-bottom) + var(--nl-badge-space)); }
+@media (min-width: 761px) { .app-footer { padding-bottom: calc(23px + var(--nl-badge-space)); } }
+.dialog-footer { padding-bottom: calc(17px + var(--nl-badge-space)); }
+.mobile-compose .dialog-footer { padding-bottom: calc(16px + var(--nl-badge-space)); }
+@media (max-width: 700px) { .mobile-compose .dialog-footer { padding-bottom: calc(13px + env(safe-area-inset-bottom) + var(--nl-badge-space)); } }
+.lx { padding-bottom: var(--nl-badge-space); }
+.toast { bottom: calc(27px + var(--nl-badge-space)); }
+@media (max-width: 760px) {
+  .app-footer { padding-bottom: calc(93px + var(--nl-badge-space)); }
+  .demo-banner { padding: 6px 12px; font-size: 12px; gap: 8px; flex-wrap: nowrap; }
+  .demo-banner-more { display: none; }
+}
+@media (max-width: 700px) { body:has(.mobile-join) .app-footer { padding-bottom: calc(170px + var(--nl-badge-space)); } }
+button.header-sign-in { background: none; border: 0; padding: 0; font: inherit; color: inherit; cursor: pointer; }

@@ -12,6 +12,7 @@ import "@/styles/login.css";
 import { IconSprite } from "@/components/ui/Icon";
 import { OverlayProvider } from "@/components/ui/Overlay";
 import { PreviewStateProvider } from "@/lib/preview-state";
+import { NetlifyBadgeSpace } from "@/components/shell/NetlifyBadgeSpace";
 
 export const metadata: Metadata = {
   title: { default: "with soo — A little more together", template: "%s — with soo" },
@@ -28,6 +29,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
           Skip to content
         </a>
         <IconSprite />
+        <NetlifyBadgeSpace />
         <PreviewStateProvider>
           <OverlayProvider>
             {children}
