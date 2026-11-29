@@ -40,3 +40,11 @@
   font-display: swap;
   src: url(./fonts/font-6.ttf) format('truetype');
 }
+/* Official Google Fonts distribution; license: fonts/GoogleSans-OFL.txt. */
+@font-face {
+  font-family: 'Google Sans';
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url(./fonts/google-sans-medium-latin.woff2) format('woff2');
+}

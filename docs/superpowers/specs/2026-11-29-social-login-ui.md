@@ -7,3 +7,5 @@ Add a responsive `/login` route in the existing lavender/cream style, a conventi
 `SocialLogin` accepts an optional `onSignIn(provider)` callback. The page itself does not call guessed endpoints, manipulate sessions, create users or claim login success. An unconnected button announces availability honestly. An injected callback gets a pending state and a retry message if it rejects. No new auth, payment, hosting dependencies, DB migrations or access gates. Existing demo navigation and SQLite/photos stay available.
 
 Verify narrow mobile and desktop layout, keyboard navigation and the unconnected-button notice; run existing tests/lint/build before pushing. Real OAuth remains explicitly unimplemented and is the teammate's responsibility. Do not restore the canceled authentication/billing plan.
+
+Follow-up clarification from the user: the teammate will connect Google login only. Subsequent mobile refinements use current official Google brand assets and local Google Sans, adaptive decorative photo height, landscape prioritization of the login action, and at least 48 CSS px touch heights. Evidence and references: `docs/verification/2026-11-29-mobile-login-audit.md`.
