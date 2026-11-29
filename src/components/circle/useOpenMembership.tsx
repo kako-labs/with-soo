@@ -1,7 +1,7 @@
 "use client";
 
 // 구독(Circle) 안내 창. 혜택: SOO 직접 반응 + 다음 도전 투표. 가격은 임시값 $3.99.
-import { useCallback } from "react";
+import { useCallback, useState } from "react";
 import { Icon } from "@/components/ui/Icon";
 import { useOverlay } from "@/components/ui/Overlay";
 import { useOpenCompose } from "@/components/compose/useOpenCompose";
@@ -44,11 +44,23 @@ function MembershipBody() {
 
 function MembershipFooter({ fromSubmit }: { fromSubmit: boolean }) {
   const { state, joinCircle } = usePreview();
-  const { closeModal, toast } = useOverlay();
+  const { closeModal, toast, setCloseBlocked } = useOverlay();
   const openCompose = useOpenCompose();
 
-  const activate = () => {
-    void joinCircle();
+  const [pending, setPending] = useState(false);
+  const [error, setError] = useState(false);
+  const activate = async () => {
+    if (pending) return;
+    setError(false);
+    setPending(true);
+    setCloseBlocked(true);
+    const ok = state.circle || await joinCircle();
+    setPending(false);
+    setCloseBlocked(false);
+    if (!ok) {
+      setError(true);
+      return;
+    }
     // 올리기 화면에서 왔으면 올리기 시트로 돌아간다 (초안은 올리기 담당이 보관)
     if (fromSubmit) openCompose();
     else {
@@ -59,12 +71,13 @@ function MembershipFooter({ fromSubmit }: { fromSubmit: boolean }) {
 
   return (
     <>
-      <button className="text-button" onClick={fromSubmit ? () => openCompose() : closeModal}>
+      {error && <p role="alert">Circle could not be activated. Please try again.</p>}
+      <button className="text-button" disabled={pending} onClick={fromSubmit ? () => openCompose() : closeModal}>
         {fromSubmit ? "Back to my moment" : "Maybe a little later"}
       </button>
-      <button className="btn btn-primary" onClick={activate}>
+      <button className="btn btn-primary" disabled={pending} onClick={activate}>
         <Icon name="circle" />
-        {state.circle ? "Continue in Circle preview" : "Try Circle in this preview"}
+        {pending ? "Activating…" : state.circle ? "Continue in Circle preview" : "Try Circle in this preview"}
       </button>
     </>
   );

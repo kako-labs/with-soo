@@ -8,14 +8,15 @@ import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent as
 import { Icon } from "@/components/ui/Icon";
 import { useOverlay } from "@/components/ui/Overlay";
 import { usePreview } from "@/lib/preview-state";
-import { challenges } from "@/lib/mock/challenges";
-import { ageLabel, inboxFocus, useNow, useStudioQueue } from "./useStudioQueue";
+import type { StudioRecord } from "@/lib/types";
+import { StudioRefresh } from "./StudioRefresh";
+import { buildChallengeFilters, locateStudioCard, studioCardMedia, type StudioCardCursor } from "./studio-inbox-model";
+import { ageLabel, inboxFocus, useNow, useStudioChallenges, useStudioQueue } from "./useStudioQueue";
 
 type Tab = "waiting" | "sent";
 
 const COLORS = ["pink", "sage", "lilac", "olive"] as const;
-export const fanColor = (name: string) => COLORS[[...name].reduce((n, c) => n + c.charCodeAt(0), 0) % COLORS.length];
-const challengeName = (id?: string) => (id && challenges[id]?.short) || "Challenge";
+const fanColor = (name: string) => COLORS[[...name].reduce((n, c) => n + c.charCodeAt(0), 0) % COLORS.length];
 const ago = (label: string) => (!label ? "" : label === "now" ? "just now" : `${label} ago`);
 
 /** 이만큼 끌면 카드를 던진다 (px) */
@@ -23,27 +24,31 @@ const THROW = 110;
 
 type Vec = { x: number; y: number };
 const ZERO: Vec = { x: 0, y: 0 };
+type Flight = { direction: Vec; deck: StudioRecord[]; at: number };
 
-// 화면을 떠났다 돌아와도 보던 탭·도전을 기억한다
-const memory: { tab: Tab; challenge: string } = { tab: "waiting", challenge: "all" };
+// Keep the chosen tab and filter when returning from another Studio screen.
+const memory: { tab: Tab; challenge: string | null; examples: boolean } = { tab: "waiting", challenge: null, examples: false };
 
 /* eslint-disable @next/next/no-img-element -- 시안과 같은 <img> */
 export function StudioInbox() {
   const { reply } = usePreview();
   const { toast } = useOverlay();
-  const { queue, markSent } = useStudioQueue();
-  const now = useNow();
+  const { queue, pending, error, refresh, markSent } = useStudioQueue();
+  const catalog = useStudioChallenges();
+  const now = useNow(catalog.data);
 
-  const [tab, setTabState] = useState<Tab>(inboxFocus.tab ?? memory.tab);
-  const [challenge, setChallengeState] = useState(inboxFocus.challenge ?? memory.challenge);
-  const [focusId] = useState(inboxFocus.id);
-  const [index, setIndex] = useState(0);
-  const [showFirst, setShowFirst] = useState(false);
-  const [draft, setDraft] = useState("");
-  const [editing, setEditing] = useState(false);
-  // 끄는 중인 거리, 던지는 중인 방향
+  const [tab, setTab] = useState<Tab>(inboxFocus.tab ?? memory.tab);
+  const [challenge, setChallenge] = useState(inboxFocus.challenge === undefined ? memory.challenge : inboxFocus.challenge);
+  const [examples, setExamples] = useState(inboxFocus.tab ? false : memory.examples);
+  const [cursor, setCursor] = useState<StudioCardCursor>({ id: inboxFocus.id, index: 0 });
+  const [showPreviousId, setShowPreviousId] = useState<string>();
+  const [drafts, setDrafts] = useState<Record<string, string>>({});
+  const [editingId, setEditingId] = useState<string>();
+  const [sending, setSending] = useState(false);
+  const sendInProgress = useRef(false);
   const [drag, setDrag] = useState<Vec>(ZERO);
-  const [flying, setFlying] = useState<Vec | null>(null);
+  const [flight, setFlight] = useState<Flight | null>(null);
+  const flightTimer = useRef<number | null>(null);
   const [dragging, setDragging] = useState(false);
   const start = useRef<{ x: number; y: number; id: number } | null>(null);
 
@@ -51,86 +56,83 @@ export function StudioInbox() {
     delete inboxFocus.id;
     delete inboxFocus.challenge;
     delete inboxFocus.tab;
+    return () => {
+      if (flightTimer.current !== null) window.clearTimeout(flightTimer.current);
+    };
   }, []);
   useEffect(() => {
-    Object.assign(memory, { tab, challenge });
-  }, [tab, challenge]);
+    Object.assign(memory, { tab, challenge, examples });
+  }, [tab, challenge, examples]);
 
   const replies = useMemo(() => queue?.replies ?? {}, [queue]);
-  const all = useMemo(() => queue?.records ?? [], [queue]);
+  const hasExamples = queue?.records.some((r) => r.sample) ?? false;
+  const showExamples = hasExamples && examples;
+  const all = useMemo(() => queue?.records.filter((r) => Boolean(r.sample) === showExamples) ?? [], [queue, showExamples]);
+  const filters = useMemo(() => buildChallengeFilters(catalog.data, all, now), [catalog.data, all, now]);
 
   const inTab = useMemo(() => {
-    const list = all.filter((r) => (tab === "sent" ? !!replies[r.id] : !replies[r.id]));
-    // 기다리는 것은 오래 기다린 순, 보낸 것은 최근 순
+    const list = all.filter((r) => (tab === "sent" ? Boolean(replies[r.id]) : !replies[r.id]));
     return list.sort((a, b) => (tab === "waiting" ? (a.createdAt ?? 0) - (b.createdAt ?? 0) : (b.createdAt ?? 0) - (a.createdAt ?? 0)));
   }, [all, replies, tab]);
-  const deck = useMemo(() => (challenge === "all" ? inTab : inTab.filter((r) => r.challenge === challenge)), [inTab, challenge]);
+  const challengeCounts = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const r of inTab) {
+      if (r.challenge) counts.set(r.challenge, (counts.get(r.challenge) ?? 0) + 1);
+    }
+    return counts;
+  }, [inTab]);
+  const knownFilters = queue !== null && catalog.data !== null;
+  const activeChallenge = knownFilters && challenge !== null && !filters.has(challenge) ? null : challenge;
+  const filtered = useMemo(() => activeChallenge === null ? inTab : inTab.filter((r) => r.challenge === activeChallenge), [inTab, activeChallenge]);
 
-  // Overview에서 고른 사진이 있으면 그 카드부터
-  useEffect(() => {
-    if (!focusId || !deck.length) return;
-    const i = deck.findIndex((r) => r.id === focusId);
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- 목록이 처음 도착했을 때 한 번 맞춘다
-    if (i > 0) setIndex(i);
-  }, [focusId, deck]);
-
-  const at = Math.min(index, Math.max(0, deck.length - 1));
+  const deck = flight?.deck ?? filtered;
+  const at = flight?.at ?? locateStudioCard(deck, cursor);
   const card = deck[at];
-  const sent = card ? replies[card.id] : undefined;
+  // An incoming photo can reorder the deck. Keep the visible record selected by ID.
+  if (!flight && card && (cursor.id !== card.id || cursor.index !== at)) {
+    setCursor({ id: card.id, index: at });
+  }
 
+  const sent = card && tab === "sent" ? replies[card.id] : undefined;
+  const editing = Boolean(card && editingId === card.id);
+  const showPrevious = Boolean(card?.changed && card.firstImage && showPreviousId === card.id);
+  const flying = flight?.direction;
+  const busy = sending || Boolean(flight);
   const waitingCount = all.filter((r) => !replies[r.id]).length;
   const sentCount = all.length - waitingCount;
-  const challengeCounts = useMemo(() => {
-    const c: Record<string, number> = {};
-    for (const r of inTab) if (r.challenge) c[r.challenge] = (c[r.challenge] ?? 0) + 1;
-    return c;
-  }, [inTab]);
 
-  const reset = () => {
-    setShowFirst(false);
-    setDraft("");
-    setEditing(false);
+  const resetCursor = () => {
+    setCursor({ index: 0 });
+    setShowPreviousId(undefined);
     setDrag(ZERO);
   };
-  const setTab = (t: Tab) => {
-    setTabState(t);
-    setIndex(0);
-    reset();
-  };
-  const setChallenge = (c: string) => {
-    setChallengeState(c);
-    setIndex(0);
-    reset();
-  };
 
-  /** 카드를 던진 뒤 다음 장으로. advance=false면 (보내서 목록에서 빠지는 경우) 자리 그대로 */
-  const throwCard = useCallback(
-    (dir: Vec, advance: boolean) => {
-      setFlying(dir);
-      window.setTimeout(() => {
-        setFlying(null);
-        setDrag(ZERO);
-        setShowFirst(false);
-        setDraft("");
-        setEditing(false);
-        if (advance) setIndex((i) => i + 1);
-      }, 260);
-    },
-    [],
-  );
+  const throwCard = useCallback((direction: Vec, destination: number) => {
+    if (flightTimer.current !== null) return;
+    setFlight({ direction, deck, at });
+    flightTimer.current = window.setTimeout(() => {
+      flightTimer.current = null;
+      setCursor({ id: deck[destination]?.id, index: destination });
+      setFlight(null);
+      setDrag(ZERO);
+      setShowPreviousId(undefined);
+    }, 260);
+  }, [at, deck]);
+
   const next = useCallback(() => {
-    if (at < deck.length - 1) throwCard({ x: -1, y: 0 }, true);
-  }, [at, deck.length, throwCard]);
+    if (!busy && at < deck.length - 1) throwCard({ x: -1, y: 0 }, at + 1);
+  }, [at, busy, deck.length, throwCard]);
   const prev = useCallback(() => {
-    if (at > 0) {
-      setIndex(at - 1);
-      reset();
+    if (!busy && at > 0) {
+      setCursor({ id: deck[at - 1].id, index: at - 1 });
+      setShowPreviousId(undefined);
+      setDrag(ZERO);
     }
-  }, [at]);
+  }, [at, busy, deck]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if ((e.target as HTMLElement)?.tagName === "TEXTAREA") return;
+      if ((e.target as HTMLElement)?.closest?.("textarea, input, button")) return;
       if (e.key === "ArrowRight") next();
       if (e.key === "ArrowLeft") prev();
     };
@@ -138,51 +140,64 @@ export function StudioInbox() {
     return () => window.removeEventListener("keydown", onKey);
   }, [next, prev]);
 
-  // 끌기
   const onDown = (e: ReactPointerEvent) => {
-    if ((e.target as HTMLElement).closest("button")) return;
+    if (busy || (e.target as HTMLElement).closest("button")) return;
     start.current = { x: e.clientX, y: e.clientY, id: e.pointerId };
     setDragging(true);
-    (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+    e.currentTarget.setPointerCapture(e.pointerId);
   };
   const onMove = (e: ReactPointerEvent) => {
     if (start.current?.id === e.pointerId) setDrag({ x: e.clientX - start.current.x, y: e.clientY - start.current.y });
   };
-  const onUp = () => {
-    if (!start.current) return;
+  const onUp = (e: ReactPointerEvent) => {
+    if (start.current?.id !== e.pointerId) return;
     start.current = null;
     setDragging(false);
-    // 어느 방향으로든 충분히 끌면 그 방향으로 던진다
     const dist = Math.hypot(drag.x, drag.y);
-    if (dist > THROW && at < deck.length - 1) throwCard({ x: drag.x / dist, y: drag.y / dist }, true);
-    else setDrag(ZERO);
+    if (e.type !== "pointercancel" && dist > THROW && at < deck.length - 1) {
+      throwCard({ x: drag.x / dist, y: drag.y / dist }, at + 1);
+    } else {
+      setDrag(ZERO);
+    }
   };
 
-  const text = draft || (editing ? sent ?? "" : "");
+  const text = card ? drafts[card.id] ?? (editing ? sent ?? "" : "") : "";
   const send = async () => {
-    if (!card) return;
-    if (!text.trim()) {
+    if (!card || sendInProgress.current || flightTimer.current !== null) return;
+    const body = text.trim();
+    if (!body) {
       document.getElementById("creator-reply")?.focus();
       return;
     }
-    if (!(await reply(card.id, text.trim()))) {
-      toast("The note could not be sent. Please try again.");
-      return;
+    sendInProgress.current = true;
+    setSending(true);
+    try {
+      if (!(await reply(card.id, body))) {
+        toast("The note could not be sent. Please try again.");
+        return;
+      }
+      if (tab === "waiting") {
+        throwCard({ x: 0, y: -1 }, at < deck.length - 1 ? at + 1 : Math.max(0, at - 1));
+      }
+      markSent(card.id, body);
+      setEditingId(undefined);
+      setDrafts((previous) => {
+        const remaining = { ...previous };
+        delete remaining[card.id];
+        return remaining;
+      });
+      toast(card.sample ? "Sample note saved." : `Note sent to ${card.author}.`);
+    } finally {
+      sendInProgress.current = false;
+      setSending(false);
     }
-    const name = card.author;
-    if (tab === "waiting") {
-      // 보낸 카드는 위로 날아가고 목록에서 빠진다 → 같은 자리에 다음 카드
-      throwCard({ x: 0, y: -1 }, false);
-      window.setTimeout(() => markSent(card.id, text.trim()), 260);
-    } else {
-      markSent(card.id, text.trim());
-      setEditing(false);
-      setDraft("");
-    }
-    toast(`Note sent to ${name}.`);
   };
 
   const stack = deck.slice(at, at + 3);
+  const refreshing = pending || catalog.pending;
+  const failed = error || catalog.error;
+  const selectedLabel = activeChallenge === null ? null : filters.get(activeChallenge)?.label;
+  const refreshInbox = () => { void refresh(); void catalog.refresh(); };
 
   return (
     <div className="inbox-page">
@@ -190,36 +205,57 @@ export function StudioInbox() {
         <h1>
           Moments <em>for you.</em>
         </h1>
-        <p>{queue ? (waitingCount ? `${waitingCount} fans are waiting to hear from you.` : "You’re all caught up.") : " "}</p>
+        {queue && !failed && !refreshing ? (
+          <p>{showExamples ? "Demo examples." : waitingCount ? `${waitingCount} moments are waiting for a note.` : "You’re all caught up."}</p>
+        ) : null}
       </header>
 
+      <div className="inbox-controls">
+        {hasExamples ? (
+          <div className="inbox-tabs" role="group" aria-label="Inbox source">
+            <button aria-pressed={!showExamples} disabled={busy} onClick={() => { setExamples(false); setChallenge(null); resetCursor(); }}>
+              Fan submissions
+            </button>
+            <button aria-pressed={showExamples} disabled={busy} onClick={() => { setExamples(true); setChallenge(null); resetCursor(); }}>
+              Demo examples
+            </button>
+          </div>
+        ) : null}
+        <StudioRefresh
+          refresh={refreshInbox}
+          pending={refreshing}
+          error={error ? "Couldn’t load the Inbox." : catalog.error ? "Couldn’t load challenge filters." : ""}
+        />
+      </div>
       <div className="inbox-bar">
         <div className="inbox-tabs" role="tablist" aria-label="Notes">
-          <button role="tab" aria-selected={tab === "waiting"} onClick={() => setTab("waiting")}>
+          <button role="tab" aria-selected={tab === "waiting"} disabled={busy} onClick={() => { setTab("waiting"); resetCursor(); }}>
             To answer <span>{queue ? waitingCount : "–"}</span>
           </button>
-          <button role="tab" aria-selected={tab === "sent"} onClick={() => setTab("sent")}>
+          <button role="tab" aria-selected={tab === "sent"} disabled={busy} onClick={() => { setTab("sent"); resetCursor(); }}>
             Sent <span>{queue ? sentCount : "–"}</span>
           </button>
         </div>
-        <div className="inbox-filters" aria-label="Challenge">
-          <button aria-pressed={challenge === "all"} onClick={() => setChallenge("all")}>
+        <div className="inbox-filters" role="group" aria-label="Challenge">
+          <button aria-pressed={activeChallenge === null} disabled={busy} onClick={() => { setChallenge(null); resetCursor(); }}>
             Everything
           </button>
-          {Object.values(challenges).map((c) => (
-            <button key={c.id} aria-pressed={challenge === c.id} onClick={() => setChallenge(c.id)}>
-              <img src={c.cover} alt="" />
-              {c.short} <span>{challengeCounts[c.id] ?? 0}</span>
+          {[...filters.values()].map((c) => (
+            <button key={c.id} aria-pressed={activeChallenge === c.id} disabled={busy} onClick={() => { setChallenge(c.id); resetCursor(); }}>
+              {c.cover ? <img src={c.cover} alt="" /> : <i className="studio-challenge-thumb"><Icon name="camera" /></i>}
+              {c.label} <span>{queue ? challengeCounts.get(c.id) ?? 0 : "–"}</span>
             </button>
           ))}
         </div>
       </div>
 
-      {!queue ? <p className="inbox-empty">Loading…</p> : null}
-      {queue && !card ? (
+      {!queue && !failed ? <p className="inbox-empty" role="status">Loading moments…</p> : null}
+      {queue && !card && !failed && !refreshing ? (
         <div className="inbox-empty">
           <Icon name={tab === "waiting" ? "check" : "message"} />
-          <p>{tab === "waiting" ? "All caught up. Every fan has heard from you." : "No notes sent yet."}</p>
+          <p>{tab === "waiting"
+            ? selectedLabel ? `No moments waiting for ${selectedLabel}.` : "No moments waiting for a note."
+            : selectedLabel ? `No notes sent for ${selectedLabel} yet.` : "No notes sent yet."}</p>
         </div>
       ) : null}
 
@@ -230,6 +266,7 @@ export function StudioInbox() {
               {stack
                 .map((r, depth) => {
                   const top = depth === 0;
+                  const { image, note } = studioCardMedia(r, top && showPrevious);
                   const dx = top ? (flying ? flying.x * 900 : drag.x) : 0;
                   const dy = top ? (flying ? flying.y * 900 : drag.y) : 0;
                   const pull = Math.min(Math.hypot(drag.x, drag.y) / THROW, 1);
@@ -255,13 +292,15 @@ export function StudioInbox() {
                       onPointerCancel={top ? onUp : undefined}
                     >
                       <div className="deck-photo">
-                        <img src={top && showFirst && r.firstImage ? r.firstImage : r.image} alt={top ? `${r.author}’s photo` : ""} draggable={false} />
+                        {image ? (
+                          <img src={image} alt={top ? `${r.author}’s photo` : ""} draggable={false} />
+                        ) : <span className="ch-cover-empty"><Icon name="camera" /></span>}
                         {top && r.changed && r.firstImage ? (
                           <div className="deck-switch" role="tablist" aria-label="Attempt">
-                            <button role="tab" aria-selected={showFirst} onClick={() => setShowFirst(true)}>
-                              First try
+                            <button role="tab" aria-selected={showPrevious} onClick={() => setShowPreviousId(r.id)}>
+                              Previous try
                             </button>
-                            <button role="tab" aria-selected={!showFirst} onClick={() => setShowFirst(false)}>
+                            <button role="tab" aria-selected={!showPrevious} onClick={() => setShowPreviousId(undefined)}>
                               Now
                             </button>
                           </div>
@@ -274,7 +313,8 @@ export function StudioInbox() {
                           <div>
                             <strong>{r.author}</strong>
                             <small>
-                              {challengeName(r.challenge)} · {ago(ageLabel(r.createdAt, now))}
+                              {(r.challenge && filters.get(r.challenge)?.label) || r.title || "Challenge"}
+                              {now && r.createdAt ? ` · ${ago(ageLabel(r.createdAt, now))}` : ""}
                             </small>
                           </div>
                           {r.visibility === "private" ? (
@@ -283,7 +323,7 @@ export function StudioInbox() {
                             </span>
                           ) : null}
                         </div>
-                        <p className="deck-words">{top && showFirst && r.firstNote ? r.firstNote : r.note || "A little moment, kept."}</p>
+                        <p className="deck-words">{note}</p>
                       </div>
                     </article>
                   );
@@ -291,13 +331,13 @@ export function StudioInbox() {
                 .reverse()}
             </div>
             <div className="deck-nav">
-              <button onClick={prev} disabled={at === 0} aria-label="Previous moment">
+              <button onClick={prev} disabled={busy || at === 0} aria-label="Previous moment">
                 ←
               </button>
               <span>
                 {at + 1} <small>/ {deck.length}</small>
               </span>
-              <button onClick={next} disabled={at >= deck.length - 1} aria-label="Next moment">
+              <button onClick={next} disabled={busy || at >= deck.length - 1} aria-label="Next moment">
                 →
               </button>
             </div>
@@ -316,17 +356,18 @@ export function StudioInbox() {
                   maxLength={600}
                   placeholder="In your own words…"
                   value={text}
-                  onChange={(e) => setDraft(e.target.value)}
+                  disabled={busy}
+                  onChange={(e) => setDrafts({ ...drafts, [card.id]: e.target.value })}
                 />
                 <div className="compose-actions">
                   {tab === "waiting" && at < deck.length - 1 ? (
-                    <button className="text-button" onClick={next}>
+                    <button className="text-button" onClick={next} disabled={busy}>
                       Later
                     </button>
                   ) : null}
-                  <button className="btn btn-primary" onClick={send}>
+                  <button className="btn btn-primary" onClick={send} disabled={busy}>
                     <Icon name="heart" />
-                    {sent ? "Update note" : "Send note"}
+                    {sending ? "Sending…" : sent ? "Update note" : "Send note"}
                   </button>
                 </div>
               </>
@@ -336,7 +377,7 @@ export function StudioInbox() {
                   <Icon name="heart" /> Your note to {card.author}
                 </span>
                 <p>{sent}</p>
-                <button className="text-button" onClick={() => setEditing(true)}>
+                <button className="text-button" onClick={() => setEditingId(card.id)} disabled={busy}>
                   Edit
                 </button>
               </div>

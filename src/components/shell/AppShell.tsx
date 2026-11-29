@@ -7,6 +7,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, type ReactNode } from "react";
 import { Flower, Icon, type IconName } from "@/components/ui/Icon";
+import { PreviewStatus } from "./PreviewStatus";
 import { usePreview } from "@/lib/preview-state";
 import { useOpenNotifications } from "@/components/global/useOpenNotifications";
 import { ROUTES, routeKeyFromPath, type RouteKey } from "@/components/shell/routes";
@@ -21,7 +22,7 @@ const NAV: { key: RouteKey; icon: IconName; label: string; mobileLabel: string }
 export function AppShell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const current = routeKeyFromPath(pathname);
-  const { state } = usePreview();
+  const { state, hydrated } = usePreview();
   const openNotifications = useOpenNotifications();
   const hasNote = state.submissions.some((s) => state.creatorReplies?.["local:" + s.id]);
 
@@ -63,9 +64,9 @@ export function AppShell({ children }: { children: ReactNode }) {
         </nav>
         <div className="sidebar-bottom">
           <div className="profile">
-            <span className="avatar olive">O</span>
+            <span className="avatar olive">Y</span>
             <div>
-              <strong>Olivia</strong>
+              <strong>You</strong>
               <small id="profile-plan">{state.circle ? "Soo’s Circle · preview" : "Your little corner"}</small>
             </div>
             <span className="profile-flower">✳</span>
@@ -83,18 +84,18 @@ export function AppShell({ children }: { children: ReactNode }) {
             {ROUTES[current].breadcrumb}
           </div>
           <div className="topbar-actions">
-            <button className="icon-button notification-button" onClick={openNotifications} aria-label="Open notifications">
+            <button className="icon-button notification-button" disabled={!hydrated} onClick={openNotifications} aria-label="Open notifications">
               <Icon name="bell" />
               {hasNote ? <span className="notification-dot" /> : null}
             </button>
-            <Link className="avatar olive header-avatar" href="/me" aria-label="Olivia’s story">
-              O
+            <Link className="avatar olive header-avatar" href="/me" aria-label="Your story">
+              Y
             </Link>
           </div>
         </header>
         <main id="main" tabIndex={-1}>
           <div className="view-in" key={pathname}>
-            {children}
+            <PreviewStatus>{children}</PreviewStatus>
           </div>
         </main>
         <footer className="app-footer">

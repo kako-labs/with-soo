@@ -4,6 +4,8 @@
 // 모달 밖(모듈)에 두어서 Circle 안내 모달로 갔다 와도 사진·글이 그대로 남는다.
 
 import { useSyncExternalStore } from "react";
+import { DraftRequest } from "@/lib/draft-request";
+import { prepareImage, uploadImage } from "./prepareImage";
 import type { ChallengeId, PathKind, Visibility } from "@/lib/types";
 
 export interface SelectedMedia {
@@ -11,6 +13,7 @@ export interface SelectedMedia {
   type: string;
   url: string;
   file?: File;
+  uploadedUrl?: string;
   source?: "camera" | "library";
   sample?: boolean;
 }
@@ -72,9 +75,32 @@ let current: ComposeState = {
   returning: false,
 };
 const initial = current;
+const submitRequest = new DraftRequest();
+const uploadPhoto = async (file: File) => uploadImage(await prepareImage(file));
+
+export async function prepareSubmission(circle: boolean, upload = uploadPhoto) {
+  const { media, draft, challengeId } = current;
+  if (!media) throw new Error("Choose a photo first.");
+  let image = media.uploadedUrl ?? media.url;
+  if (media.file && !media.sample && !media.uploadedUrl) {
+    image = await upload(media.file);
+    if (current.media !== media) throw new Error("The selected photo changed.");
+    setCompose({ media: { ...media, uploadedUrl: image } });
+  }
+  return submitRequest.identify({
+    challenge: challengeId,
+    note: draft.note.trim(),
+    privacy: draft.privacy,
+    youtube: draft.youtube,
+    request: circle && draft.request,
+    image,
+    filename: media.name,
+  });
+}
 
 /** 설정의 「Reset sample experience」 — 쓰던 초안도 지운다 (시안 reset) */
 export function resetCompose() {
+  submitRequest.clear();
   revokeMedia(current.media);
   current = { ...initial, draft: emptyDraft() };
   listeners.forEach((l) => l());
@@ -86,6 +112,7 @@ export function getCompose(): ComposeState {
 }
 
 export function setCompose(patch: Partial<ComposeState>) {
+  if ("media" in patch && patch.media?.url !== current.media?.url) submitRequest.clear();
   current = { ...current, ...patch };
   listeners.forEach((l) => l());
 }

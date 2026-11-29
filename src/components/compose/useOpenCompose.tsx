@@ -3,22 +3,21 @@
 // 사진 올리기 창 열기. 다른 화면에서 불러 쓴다.
 import { useCallback } from "react";
 import { useOverlay } from "@/components/ui/Overlay";
-import { challenges } from "@/lib/mock/challenges";
+import { usePreview } from "@/lib/preview-state";
 import { ComposeBody, ComposeFooter } from "./ComposeForm";
 import { getCompose, setCompose, STATUS_INITIAL, STATUS_KEEP, type ComposeStep } from "./store";
 
 export function useOpenCompose() {
   const { openModal } = useOverlay();
+  const { state } = usePreview();
   return useCallback(
     (opts?: { challengeId?: string; parentId?: string }) => {
       const s = getCompose();
-      // 도전 id가 없으면 comfort. 단 Circle 안내에서 돌아오는 길이면 쓰던 도전을 이어서.
-      const challengeId =
-        opts?.challengeId && challenges[opts.challengeId]
-          ? opts.challengeId
-          : s.returning
-            ? s.challengeId
-            : "comfort";
+      const challengeId = opts?.challengeId ?? (s.returning || s.media ? s.challengeId : state.challenges[0]?.id);
+      if (!challengeId || !state.challenges.some((c) => c.id === challengeId)) {
+        openModal({ title: "Challenge unavailable", body: <p>This challenge is no longer open for photos.</p> });
+        return;
+      }
       const draft = { ...s.draft, parentId: opts?.parentId ?? s.draft.parentId };
       const step = (s.media ? Math.max(1, Math.min(2, s.step)) : 1) as ComposeStep;
       setCompose({
@@ -40,6 +39,6 @@ export function useOpenCompose() {
         className: "mobile-compose",
       });
     },
-    [openModal],
+    [openModal, state.challenges],
   );
 }

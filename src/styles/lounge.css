@@ -106,3 +106,6 @@
   .lx-sample{margin-bottom:calc(6px + env(safe-area-inset-bottom))}
   .lx-locked h1{font-size:34px}
 }
+
+.lx-feedback { margin: 6px 16px; color: #733850; font-size: 13px; }
+.lx-feedback button { margin-inline-start: 4px; }

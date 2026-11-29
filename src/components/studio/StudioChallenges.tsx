@@ -4,16 +4,18 @@
 // 목록(공개 중·예약·임시 저장) → 새로 만들기/고치기 편집기. 편집기 오른쪽에는 팬 앱 Today 카드 모양 미리보기.
 // 11/27 사용자: 「Two ways to join」·「How long」 “둘 다 빼줘” → 칸 없음(DB 열은 빈 값으로 둔다).
 // 저장은 DB(studio_challenges). 처음 도전 3개(mock)는 목록에만 보이고 고치지 않는다.
-// 아직 안 한 것: 새로 만든 도전을 팬 앱 Today에 띄우기(팬 앱은 아직 mock 도전을 읽음).
 import Link from "next/link";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { Icon } from "@/components/ui/Icon";
 import { useOverlay } from "@/components/ui/Overlay";
 import { prepareImage, uploadImage } from "@/components/compose/prepareImage";
-import { deleteStudioChallenge, loadStudioChallenges, saveStudioChallenge } from "@/server/actions";
-import { overviewSample as S } from "@/lib/mock/studio";
+import { deleteStudioChallenge, saveStudioChallenge } from "@/server/actions";
+import { isCalendarDate, isChallengeAvailable, koreanDate } from "@/lib/challenge-catalog";
+import { usePreview } from "@/lib/preview-state";
 import type { ChallengeStatus, StudioChallenge } from "@/lib/types";
-import { inboxFocus, useNow } from "./useStudioQueue";
+import { StudioRefresh } from "./StudioRefresh";
+import { StudioChallengeRequest } from "./studio-challenge-request";
+import { inboxFocus, useNow, useStudioChallenges, useStudioStats } from "./useStudioQueue";
 
 /** 분야 추천 — 여기서 고르거나 직접 적는다 */
 const CATEGORIES = [
@@ -47,19 +49,23 @@ const EMPTY: Draft = {
   startsOn: "",
 };
 
-const fmtDate = (d: string) => (d ? new Date(d + "T00:00:00").toLocaleDateString("en-US", { month: "short", day: "numeric" }) : "");
+const fmtDate = (d: string) => isCalendarDate(d) ? new Date(d + "T00:00:00Z").toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" }) : "";
 
 /* eslint-disable @next/next/no-img-element -- 시안과 같은 <img> */
 export function StudioChallenges() {
-  const [list, setList] = useState<StudioChallenge[] | null>(null);
+  const catalog = useStudioChallenges();
+  const stats = useStudioStats();
+  const { refresh: refreshFan } = usePreview();
+  const now = useNow(catalog.data);
   const [filter, setFilter] = useState<Filter>("all");
   const [editing, setEditing] = useState<Draft | null>(null);
 
-  useEffect(() => {
-    loadStudioChallenges()
-      .then(setList)
-      .catch(() => setList([]));
-  }, []);
+  const list = useMemo(() => catalog.data?.map((challenge) => ({
+    challenge,
+    status: isChallengeAvailable(challenge, new Date(now)) ? "live" as const : challenge.status,
+  })), [catalog.data, now]);
+
+  const refreshList = () => { void catalog.refresh(); void stats.refresh(); };
 
   const counts = useMemo(() => {
     const c: Record<Filter, number> = { all: 0, live: 0, scheduled: 0, draft: 0 };
@@ -69,20 +75,25 @@ export function StudioChallenges() {
     }
     return c;
   }, [list]);
-  const shown = (list ?? []).filter((c) => filter === "all" || c.status === filter);
+  const shown = (list ?? []).filter(({ status }) => filter === "all" || status === filter);
 
   if (editing) {
     return (
       <ChallengeEditor
         initial={editing}
+        now={now}
         onClose={() => setEditing(null)}
         onSaved={(saved) => {
-          setList((l) => [saved, ...(l ?? []).filter((x) => x.id !== saved.id)]);
+          catalog.update((current) => current && [saved, ...current.filter((c) => c.id !== saved.id)]);
+          void catalog.refresh();
+          void refreshFan();
           setEditing(null);
           setFilter("all");
         }}
         onDeleted={(id) => {
-          setList((l) => (l ?? []).filter((x) => x.id !== id));
+          catalog.update((current) => current?.filter((c) => c.id !== id) ?? null);
+          void catalog.refresh();
+          void refreshFan();
           setEditing(null);
         }}
       />
@@ -104,6 +115,13 @@ export function StudioChallenges() {
         </button>
       </header>
 
+      <StudioRefresh
+        refresh={refreshList}
+        pending={catalog.pending || stats.pending}
+        error={catalog.error ? "Couldn’t load challenges." : stats.error ? "Couldn’t load photo counts." : ""}
+      />
+      {!list && !catalog.error ? <p className="studio-list-notice" role="status">Loading challenges…</p> : null}
+
       <div className="inbox-tabs ch-filter" role="tablist" aria-label="Status">
         {(["all", "live", "scheduled", "draft"] as Filter[]).map((f) => (
           <button key={f} role="tab" aria-selected={filter === f} onClick={() => setFilter(f)}>
@@ -112,6 +130,9 @@ export function StudioChallenges() {
         ))}
       </div>
 
+      {list && !shown.length && !catalog.error && !catalog.pending ? (
+        <p className="studio-list-notice">No {filter === "draft" ? "drafts" : filter === "all" ? "challenges" : `${filter} challenges`} yet.</p>
+      ) : null}
       <div className="ch-grid">
         <button className="ch-card ch-card-new" onClick={() => setEditing({ ...EMPTY, steps: [""] })}>
           <span>
@@ -120,31 +141,21 @@ export function StudioChallenges() {
           <strong>New challenge</strong>
           <small>A little thing from your day</small>
         </button>
-        {shown.map((c) => {
-          const photos = c.builtIn ? S.challenges[c.id]?.photos : undefined;
+        {shown.map(({ challenge: c, status }) => {
+          const photos = stats.data && Object.hasOwn(stats.data.photosByChallenge, c.id) ? stats.data.photosByChallenge[c.id] : 0;
           const inner = (
             <>
               <div className="ch-cover">
                 {c.cover ? <img src={c.cover} alt="" /> : <span className="ch-cover-empty"><Icon name="camera" /></span>}
-                <span className={`ch-status ${c.status}`}>
-                  {c.status === "scheduled" && c.startsOn ? `Starts ${fmtDate(c.startsOn)}` : STATUS_LABEL[c.status]}
+                <span className={`ch-status ${status}`}>
+                  {status === "scheduled" && c.startsOn ? `Starts ${fmtDate(c.startsOn)}` : STATUS_LABEL[status]}
                 </span>
               </div>
               <div className="ch-card-body">
                 <small>{c.category}</small>
                 <strong>{c.short || c.title || "Untitled"}</strong>
                 <span>
-                  {photos !== undefined ? (
-                    <>
-                      <b>{photos.toLocaleString("en-US")}</b> photos
-                    </>
-                  ) : c.status === "live" ? (
-                    "Just started"
-                  ) : c.status === "draft" ? (
-                    "Not published yet"
-                  ) : (
-                    "Coming soon"
-                  )}
+                  <b>{stats.data ? photos.toLocaleString("en-US") : "—"}</b> {photos === 1 ? "photo" : "photos"}
                 </span>
               </div>
             </>
@@ -172,71 +183,89 @@ export function StudioChallenges() {
 
 function ChallengeEditor({
   initial,
+  now,
   onClose,
   onSaved,
   onDeleted,
 }: {
   initial: Draft;
+  now: number;
   onClose: () => void;
   onSaved: (c: StudioChallenge) => void;
   onDeleted: (id: string) => void;
 }) {
   const { toast } = useOverlay();
-  const now = useNow();
   const [d, setD] = useState<Draft>(initial);
-  const [uploading, setUploading] = useState(false);
-  const [saving, setSaving] = useState(false);
+  const [request] = useState(() => new StudioChallengeRequest());
+  const [persisted, setPersisted] = useState<Draft>(initial);
+  type Operation = ChallengeStatus | "delete" | "upload";
+  const [operation, setOperation] = useState<Operation | null>(null);
+  const active = useRef<Operation | null>(null);
+  const busy = operation !== null;
+  const uploading = operation === "upload";
   const [customCat, setCustomCat] = useState(false);
-  const [when, setWhen] = useState<"now" | "later">(initial.status === "scheduled" ? "later" : "now");
+  const [when, setWhen] = useState<"now" | "later">(() =>
+    initial.status === "scheduled" && initial.startsOn > koreanDate() ? "later" : "now");
   const fileRef = useRef<HTMLInputElement>(null);
 
   const set = <K extends keyof Draft>(k: K, v: Draft[K]) => setD((x) => ({ ...x, [k]: v }));
-  const today = now ? new Date(now).toISOString().slice(0, 10) : "";
+  const today = now ? koreanDate(now) : "";
+  const visibleStatus = isChallengeAvailable(persisted, new Date(now)) ? "live" : persisted.status;
   const ready = !!(d.cover && d.title.trim() && d.short.trim());
 
-  const pickPhoto = async (file?: File) => {
-    if (!file) return;
-    setUploading(true);
+  const run = async (kind: Operation, action: () => Promise<void>, fallback: string) => {
+    if (active.current) return;
+    active.current = kind;
+    setOperation(kind);
     try {
-      set("cover", await uploadImage(await prepareImage(file)));
-    } catch (e) {
-      toast(e instanceof Error ? e.message : "The photo could not be added.");
+      await action();
+    } catch (error) {
+      toast(kind === "upload" && error instanceof Error ? error.message : fallback);
     } finally {
-      setUploading(false);
+      active.current = null;
+      setOperation(null);
     }
   };
 
-  const save = async (status: ChallengeStatus) => {
+  const pickPhoto = (file?: File) => {
+    if (file) void run("upload", async () => {
+      set("cover", await uploadImage(await prepareImage(file)));
+    }, "The photo could not be added. Please try again.");
+  };
+
+  const save = (status: ChallengeStatus) => {
     if (status !== "draft" && !ready) {
       toast("Add a photo, a title and a short name first.");
       return;
     }
-    if (status === "scheduled" && !d.startsOn) {
-      toast("Pick a start date.");
+    if (status === "scheduled" && (!isCalendarDate(d.startsOn) || d.startsOn < koreanDate())) {
+      toast("Choose today or a future date in Korea.");
       return;
     }
-    setSaving(true);
-    try {
-      const saved = await saveStudioChallenge({
+    void run(status, async () => {
+      const saved = await request.save({
         ...d,
         status,
+        startsOn: status === "live" ? "" : d.startsOn,
         ingredients: d.ingredients.filter((i) => i.name.trim()).map((i) => ({ name: i.name, link: i.link || "" })),
         steps: d.steps.map((s) => s.trim()).filter(Boolean),
+      }, saveStudioChallenge, (recovered) => {
+        setPersisted(recovered);
+        set("id", recovered.id);
       });
-      toast(status === "live" ? "Your challenge is live." : status === "scheduled" ? `Scheduled for ${fmtDate(saved.startsOn)}.` : "Saved as a draft.");
+      toast(isChallengeAvailable(saved) ? "Your challenge is live." : saved.status === "scheduled" ? `Scheduled for ${fmtDate(saved.startsOn)}.` : "Saved as a draft.");
       onSaved(saved);
-    } catch (e) {
-      toast(e instanceof Error ? e.message : "Could not save. Please try again.");
-    } finally {
-      setSaving(false);
-    }
+    }, "The challenge could not be saved. Please try again.");
   };
 
-  const remove = async () => {
-    if (!d.id) return onClose();
-    await deleteStudioChallenge(d.id);
-    toast("Challenge removed.");
-    onDeleted(d.id);
+  const remove = () => {
+    const id = d.id;
+    if (!id) return;
+    void run("delete", async () => {
+      await deleteStudioChallenge(id);
+      toast("Challenge removed.");
+      onDeleted(id);
+    }, "The challenge could not be removed. Please try again.");
   };
 
   const steps = d.steps.length ? d.steps : [""];
@@ -244,15 +273,15 @@ function ChallengeEditor({
   return (
     <div className="ch-editor">
       <header className="ch-editor-head">
-        <button className="moment-close" onClick={onClose} aria-label="Back to challenges">
+        <button className="moment-close" onClick={onClose} disabled={busy} aria-label="Back to challenges">
           ←
         </button>
         <h1>{d.id ? "Edit challenge" : "New challenge"}</h1>
-        {d.id ? <span className={`ch-status ${d.status}`}>{STATUS_LABEL[d.status]}</span> : null}
+        {d.id ? <span className={`ch-status ${visibleStatus}`}>{STATUS_LABEL[visibleStatus]}</span> : null}
       </header>
 
       <div className="ch-editor-body">
-        <div className="ch-form">
+        <fieldset className="ch-form" disabled={busy} aria-label="Challenge settings">
           {/* 1. 사진 */}
           <section className="ch-section">
             <h2>
@@ -416,23 +445,24 @@ function ChallengeEditor({
                 <input type="date" className="form-field ch-date" min={today} value={d.startsOn} onChange={(e) => set("startsOn", e.target.value)} aria-label="Start date" />
               ) : null}
             </div>
+            {when === "later" ? <p className="ch-timezone">Scheduled challenges go live at midnight in Korea (Asia/Seoul).</p> : null}
             <div className="ch-actions">
               {d.id ? (
-                <button className="text-button ch-delete" onClick={remove} disabled={saving}>
-                  Delete
+                <button className="text-button ch-delete" onClick={remove}>
+                  {operation === "delete" ? "Deleting…" : "Delete"}
                 </button>
               ) : null}
-              <button className="btn btn-secondary" onClick={() => save("draft")} disabled={saving}>
-                Save draft
+              <button className="btn btn-secondary" onClick={() => save("draft")}>
+                {operation === "draft" ? "Saving…" : "Save draft"}
               </button>
-              <button className="btn btn-primary" onClick={() => save(when === "now" ? "live" : "scheduled")} disabled={saving || uploading}>
+              <button className="btn btn-primary" onClick={() => save(when === "now" ? "live" : "scheduled")}>
                 <Icon name={when === "now" ? "heart" : "calendar"} />
-                {when === "now" ? "Publish" : "Schedule"}
+                {operation === "live" ? "Publishing…" : operation === "scheduled" ? "Scheduling…" : when === "now" ? "Publish" : "Schedule"}
               </button>
             </div>
             {!ready ? <p className="ch-need">A photo, a title and a short name are needed to publish.</p> : null}
           </section>
-        </div>
+        </fieldset>
 
         {/* 팬이 보는 모습 (팬 앱 Today 카드 모양) */}
         <aside className="ch-preview" aria-label="Preview">

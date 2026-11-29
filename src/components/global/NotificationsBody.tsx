@@ -23,7 +23,7 @@ export function NotificationsBody() {
           className="notice-item"
           onClick={() => {
             closeModal();
-            router.push("/me");
+            router.push(`/me?moment=${encodeURIComponent(s.id)}`);
           }}
         >
           <span>

@@ -6,12 +6,14 @@
 // 레퍼런스: Substack Chat — 크리에이터(SOO)가 연 질문이 맨 위에 고정되고, 모두가 한 방에서 이야기한다.
 // SOO의 글은 같은 흐름 안에 편지 카드로 섞여 보인다.
 import Link from "next/link";
-import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type FormEvent } from "react";
 import { Flower, Icon } from "@/components/ui/Icon";
 import { usePreview } from "@/lib/preview-state";
 import { lounge, sampleMembers } from "@/lib/mock/chat";
-import { challenges } from "@/lib/mock/challenges";
-import { loadChannel, sendMessage } from "@/server/actions";
+import { DraftRequest } from "@/lib/draft-request";
+import { LatestRead } from "@/lib/latest-read";
+import { PreviewStatus } from "@/components/shell/PreviewStatus";
+import { loadChannel, sendMessage, toggleMessageHeart } from "@/server/actions";
 import type { ChatMessage } from "@/lib/types";
 import { useOpenMembership } from "@/components/circle/useOpenMembership";
 
@@ -20,8 +22,11 @@ import { useOpenMembership } from "@/components/circle/useOpenMembership";
 const here = sampleMembers.filter((m) => m.online);
 
 export function LoungeView() {
-  const { state, hydrated } = usePreview();
-  if (!hydrated) return <div className="lx lx-loading" />;
+  return <PreviewStatus><Lounge /></PreviewStatus>;
+}
+
+function Lounge() {
+  const { state } = usePreview();
   if (!state.circle) return <LoungeLocked />;
 
   return (
@@ -36,17 +41,17 @@ export function LoungeView() {
           <small>SOO’S CIRCLE</small>
           <strong>The lounge</strong>
         </div>
-        <div className="lx-here" title="Members here now">
+        <div className="lx-here" title="Sample Circle members">
           <div>
             {here.map((m) => (
               <span key={m.name} className={`avatar ${m.color}`}>
                 {m.initial}
               </span>
             ))}
-            <span className="avatar olive">O</span>
+            <span className="avatar olive">Y</span>
           </div>
           <small>
-            <i /> {here.length + 1} here now
+            <i /> Sample members
           </small>
         </div>
       </header>
@@ -96,48 +101,81 @@ function clock(t: number) {
 function Room() {
   const { state } = usePreview();
   const [msgs, setMsgs] = useState<ChatMessage[] | null>(null);
-  const [hearted, setHearted] = useState<Record<string, boolean>>({});
   const [text, setText] = useState("");
-  const [attach, setAttach] = useState(false);
+  const [attachment, setAttachment] = useState("");
+  const [sending, setSending] = useState(false);
+  const [savingHeart, setSavingHeart] = useState<string | null>(null);
+  const [loadError, setLoadError] = useState(false);
+  const [actionError, setActionError] = useState("");
   const list = useRef<HTMLDivElement>(null);
-  // 내 가장 최근 사진 한 장을 같이 보낼 수 있다
+  const atBottom = useRef(true);
+  const [sendRequest] = useState(() => new DraftRequest());
+  const [reads] = useState(() => new LatestRead());
   const myPhoto = state.submissions.find((s) => s.image)?.image ?? "";
 
-  const refresh = useCallback(() => {
-    loadChannel(lounge.id)
-      .then(setMsgs)
-      .catch(() => setMsgs((x) => x ?? []));
-  }, []);
+  const refresh = useCallback(() => reads.run(() => loadChannel(lounge.id), (messages) => {
+    setMsgs(messages);
+    setLoadError(false);
+  }, () => setLoadError(true)), [reads]);
 
   useEffect(() => {
-    refresh();
-    const t = setInterval(refresh, 20_000);
-    return () => clearInterval(t);
-  }, [refresh]);
+    void refresh();
+    const timer = setInterval(refresh, 20_000);
+    window.addEventListener("focus", refresh);
+    return () => {
+      clearInterval(timer);
+      window.removeEventListener("focus", refresh);
+      reads.invalidate();
+    };
+  }, [reads, refresh]);
 
-  useEffect(() => {
-    list.current?.scrollTo({ top: list.current.scrollHeight });
-  }, [msgs]);
+  const lastMessage = msgs?.at(-1)?.id;
+  useLayoutEffect(() => {
+    if (atBottom.current && list.current) list.current.scrollTop = list.current.scrollHeight;
+  }, [lastMessage]);
 
   const send = async (e: FormEvent) => {
     e.preventDefault();
     const body = text.trim();
-    if (!body) return;
-    const image = attach && myPhoto ? myPhoto : undefined;
-    const temp: ChatMessage = { id: "temp-" + Date.now(), author: "Olivia", initial: "O", color: "olive", mine: true, circle: true, text: body, image: image ?? "", createdAt: Date.now() };
-    setMsgs((m) => [...(m ?? []), temp]);
-    setText("");
-    setAttach(false);
+    if (!body || sending) return;
+    setSending(true);
+    setActionError("");
     try {
-      const saved = await sendMessage({ channel: lounge.id, text: body, image });
-      setMsgs((m) => (m ?? []).map((x) => (x.id === temp.id ? saved : x)));
+      const input = sendRequest.identify({ channel: lounge.id, text: body, image: attachment || undefined });
+      const saved = await sendMessage(input);
+      sendRequest.clear();
+      reads.invalidate();
+      atBottom.current = true;
+      setMsgs((m) => [...(m ?? []).filter((item) => item.id !== saved.id), saved]);
+      setText("");
+      setAttachment("");
+      void refresh();
     } catch {
-      setMsgs((m) => (m ?? []).filter((x) => x.id !== temp.id));
-      setText(body);
+      setActionError("We couldn’t confirm your message was sent. Your draft is here. Try sending again.");
+      void refresh();
+    } finally {
+      setSending(false);
     }
   };
 
-  const toggleHeart = (id: string) => setHearted((h) => ({ ...h, [id]: !h[id] }));
+  const toggleHeart = async (id: string) => {
+    if (savingHeart) return;
+    setSavingHeart(id);
+    setActionError("");
+    try {
+      const hearted = await toggleMessageHeart(id);
+      reads.invalidate();
+      setMsgs((m) => m?.map((item) => item.id === id ? {
+        ...item, hearted, hearts: Math.max(0, (item.hearts ?? 0) + Number(hearted) - Number(!!item.hearted)),
+      } : item) ?? null);
+      void refresh();
+    } catch {
+      setActionError("We couldn’t confirm your heart was saved. Check its current state before trying again.");
+      await refresh();
+    } finally {
+      setSavingHeart(null);
+    }
+  };
 
   let prevWho = "";
   let prevDay = "";
@@ -154,9 +192,15 @@ function Room() {
         </span>
       </div>
 
-      <div className="lx-msgs" ref={list}>
-        {msgs === null ? <p className="lx-empty">Opening the door…</p> : null}
-        {msgs?.length === 0 ? <p className="lx-empty">It’s quiet in here. Say hello.</p> : null}
+      {loadError && <div className="lx-feedback" role="alert">
+        The lounge could not be refreshed. <button className="text-button" onClick={() => void refresh()}>Try again</button>
+      </div>}
+      <div className="lx-msgs" ref={list} onScroll={(event) => {
+        const el = event.currentTarget;
+        atBottom.current = el.scrollHeight - el.clientHeight - el.scrollTop < 48;
+      }}>
+        {msgs === null && !loadError ? <p className="lx-empty">Opening the door…</p> : null}
+        {msgs?.length === 0 && !loadError ? <p className="lx-empty">It’s quiet in here. Say hello.</p> : null}
         {msgs?.map((m) => {
           const day = dayKey(m.createdAt);
           const newDay = day !== prevDay;
@@ -164,9 +208,9 @@ function Room() {
           const who = m.soo ? "soo" : m.mine ? "me" : m.author;
           const cont = !newDay && prevWho === who && !m.soo;
           prevWho = who;
-          const on = !!hearted[m.id];
-          const hearts = (m.hearts ?? 0) + (on ? 1 : 0);
-          const tag = m.tag ? challenges[m.tag]?.short : "";
+          const on = !!m.hearted;
+          const hearts = m.hearts ?? 0;
+          const tag = m.tag ? state.challenges.find((c) => c.id === m.tag)?.short : "";
           return (
             <div key={m.id}>
               {newDay ? <div className="lx-day">{day}</div> : null}
@@ -176,12 +220,12 @@ function Room() {
                   <div>
                     <header>
                       <strong>Soo</strong>
-                      <em>Creator</em>
+                      <em>{m.sample ? "Creator · Sample" : "Creator"}</em>
                       <time>{clock(m.createdAt)}</time>
                     </header>
                     <p>{m.text}</p>
                     {m.image ? <img className="lx-letter-photo" src={m.image} alt="" /> : null}
-                    <button className={`lx-heart ${on ? "on" : ""}`} onClick={() => toggleHeart(m.id)}>
+                    <button aria-label={on ? "Remove heart" : "Send a heart"} className={`lx-heart ${on ? "on" : ""}`} disabled={savingHeart !== null} aria-pressed={on} onClick={() => toggleHeart(m.id)}>
                       <Icon name="heart" /> {hearts}
                     </button>
                   </div>
@@ -192,7 +236,7 @@ function Room() {
                   <div className="lx-stack">
                     {!cont ? (
                       <small className="lx-name">
-                        {m.mine ? "You" : m.author} <time>{clock(m.createdAt)}</time>
+                        {m.mine ? "You" : m.author}{m.sample ? " · Sample" : ""} <time>{clock(m.createdAt)}</time>
                       </small>
                     ) : null}
                     {m.image ? (
@@ -205,7 +249,7 @@ function Room() {
                     ) : null}
                     <div className="lx-bubble">
                       <p>{m.text}</p>
-                      <button className={`lx-heart ${on ? "on" : ""} ${hearts ? "" : "ghost"}`} onClick={() => toggleHeart(m.id)} aria-label="Send a heart">
+                      <button className={`lx-heart ${on ? "on" : ""} ${hearts ? "" : "ghost"}`} disabled={savingHeart !== null} aria-pressed={on} onClick={() => toggleHeart(m.id)} aria-label={on ? "Remove heart" : "Send a heart"}>
                         <Icon name="heart" />
                         {hearts ? <span>{hearts}</span> : null}
                       </button>
@@ -218,21 +262,22 @@ function Room() {
         })}
       </div>
 
-      <form className="lx-write" onSubmit={send}>
-        {myPhoto ? (
-          <button type="button" className={`lx-attach ${attach ? "on" : ""}`} onClick={() => setAttach((a) => !a)} aria-pressed={attach} title="Add my latest photo">
-            <img src={myPhoto} alt="" />
-            {attach ? <Icon name="check" /> : <Icon name="plus" />}
+      {actionError && <p className="lx-feedback" role="alert">{actionError}</p>}
+      <form className="lx-write" aria-busy={sending} onSubmit={send}>
+        {attachment || myPhoto ? (
+          <button type="button" className={`lx-attach ${attachment ? "on" : ""}`} disabled={sending} onClick={() => setAttachment((current) => current ? "" : myPhoto)} aria-pressed={!!attachment} title="Add my latest photo">
+            <img src={attachment || myPhoto} alt="" />
+            {attachment ? <Icon name="check" /> : <Icon name="plus" />}
           </button>
         ) : null}
-        <input value={text} onChange={(e) => setText(e.target.value)} placeholder="Say something to the Circle…" maxLength={500} />
-        <button className="lx-send" disabled={!text.trim()} aria-label="Send">
+        <input aria-label="Message" disabled={sending} value={text} onChange={(e) => setText(e.target.value)} placeholder="Say something to the Circle…" maxLength={500} />
+        <button className="lx-send" disabled={!text.trim() || sending || msgs === null} aria-label={sending ? "Sending…" : "Send"}>
           <svg viewBox="0 0 24 24" aria-hidden="true">
             <path d="M5 12h13M13 6l6 6-6 6" />
           </svg>
         </button>
       </form>
-      <p className="lx-sample">Members and messages are samples.</p>
+      <p className="lx-sample">{sending ? "Sending your message…" : "Only Circle members can read this room."}</p>
     </section>
   );
 }

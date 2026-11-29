@@ -9,12 +9,10 @@ import { Flower, Icon } from "@/components/ui/Icon";
 import { useOverlay } from "@/components/ui/Overlay";
 import { useOpenMembership } from "@/components/circle/useOpenMembership";
 import { usePreview } from "@/lib/preview-state";
-import { challenges } from "@/lib/mock/challenges";
 import {
-  composeAdvance, emptyDraft, getCompose, revokeMedia, setCompose, setDraft, snapReview,
+  composeAdvance, getCompose, prepareSubmission, resetCompose, revokeMedia, setCompose, setDraft, snapReview,
   STATUS_KEEP, useCompose, type ComposeStep, type SelectedMedia,
 } from "./store";
-import { prepareImage, uploadImage } from "./prepareImage";
 
 /** 시안 composeCameraIcon (스프라이트가 아닌 인라인 SVG) */
 export function CameraIcon() {
@@ -80,7 +78,7 @@ export function ComposeBody() {
   const openMembership = useOpenMembership();
   const cameraRef = useRef<HTMLInputElement>(null);
   const fileRef = useRef<HTMLInputElement>(null);
-  const c = challenges[s.challengeId] ?? challenges.comfort;
+  const c = state.challenges.find((challenge) => challenge.id === s.challengeId);
   const available = state.circle;
   const { draft, media } = s;
 
@@ -142,7 +140,7 @@ export function ComposeBody() {
   }
 
   function samplePhoto() {
-    if (getCompose().busy) return;
+    if (getCompose().busy || !c) return;
     revokeMedia(getCompose().media);
     showMedia({ name: `Sample · ${c.short}.jpg`, type: "image/jpeg", url: c.cover, sample: true });
   }
@@ -152,9 +150,13 @@ export function ComposeBody() {
     openMembership({ returnTo: "submit" });
   }
 
+  if (!c) return <p role="alert">This challenge is no longer open for photos. Your draft is still here.</p>;
+
   return (
     <form
       id="moment-form"
+      inert={s.busy}
+      aria-busy={s.busy}
       className="mobile-moment-form"
       onSubmit={(e) => {
         e.preventDefault();
@@ -337,7 +339,7 @@ export function ComposeBody() {
 export function ComposeFooter() {
   const s = useCompose();
   const { state, addSubmission } = usePreview();
-  const { openModal, closeModal, toast, setCloseBlocked } = useOverlay();
+  const { openModal, closeModal, setCloseBlocked } = useOverlay();
 
   function back() {
     const cur = getCompose();
@@ -351,27 +353,14 @@ export function ComposeFooter() {
 
   /** 시안 saveMoment */
   async function saveMoment() {
-    const { draft, media, challengeId } = getCompose();
-    if (!media) return;
-    // 샘플 사진은 그대로, 내 사진은 줄여서 서버에 올린다
-    const image = media.sample || !media.file ? media.url : await uploadImage(await prepareImage(media.file));
-    // 이 도전의 첫 기록이면 새 스탬프 (재도전 연결은 서버가 한다)
-    const newStamp = !state.submissions.some((x) => x.challenge === challengeId);
-    const submission = await addSubmission({
-      challenge: challengeId,
-      note: draft.note.trim(),
-      privacy: draft.privacy,
-      youtube: draft.youtube,
-      request: state.circle && draft.request,
-      image,
-      filename: media.name,
-    });
+    const input = await prepareSubmission(state.circle);
+    const submission = await addSubmission(input);
     if (!submission) {
-      toast("Your moment could not be saved. Please try again.");
-      setCompose({ error: "Your moment could not be saved. Your photo and words are still here." });
+      setCompose({ error: "We couldn’t confirm your save. Your photo and words are here. Try saving again." });
       return;
     }
-    const priv = draft.privacy === "private";
+    const priv = submission.privacy === "private";
+    const newStamp = !submission.parentId;
     openModal({
       title: "A little moment, kept.",
       body: (
@@ -388,16 +377,15 @@ export function ComposeFooter() {
             </span>
             <span className="meta-chip">
               <Icon name="check" />
-              {newStamp ? `New stamp · ${challenges[challengeId]?.short ?? "A little moment"}` : "Another try on this stamp"}
+              {newStamp ? `New stamp · ${submission.title}` : "Another try on this stamp"}
             </span>
-            {draft.youtube ? <span className="meta-chip">Video-review permission selected</span> : null}
+            {submission.youtube ? <span className="meta-chip">Video-review permission selected</span> : null}
           </div>
         </div>
       ),
-      footer: <SuccessFooter />,
+      footer: <SuccessFooter id={submission.id} />,
     });
-    revokeMedia(media);
-    setCompose({ draft: emptyDraft(), media: null, ready: false, mediaError: false, returning: false });
+    resetCompose();
   }
 
   async function save() {
@@ -414,12 +402,14 @@ export function ComposeFooter() {
     try {
       await saveMoment();
     } catch {
-      setCompose({ error: "This photo could not be saved. Your draft is still here. Try a different photo." });
+      setCompose({ error: "We couldn’t confirm your photo upload. Your draft is here. Try saving again." });
     } finally {
       setCompose({ busy: false });
       setCloseBlocked(false);
     }
   }
+
+  if (!state.challenges.some((c) => c.id === s.challengeId)) return null;
 
   return (
     <>
@@ -456,7 +446,7 @@ export function ComposeFooter() {
   );
 }
 
-function SuccessFooter() {
+function SuccessFooter({ id }: { id: string }) {
   const { closeModal } = useOverlay();
   const router = useRouter();
   return (
@@ -466,7 +456,7 @@ function SuccessFooter() {
         className="btn btn-primary"
         onClick={() => {
           closeModal();
-          router.push("/me");
+          router.push(`/me?moment=${encodeURIComponent(id)}`);
           window.scrollTo({ top: 0, behavior: "smooth" });
         }}
       >

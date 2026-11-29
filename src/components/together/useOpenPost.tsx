@@ -5,29 +5,31 @@
 import { useCallback } from "react";
 import { useOverlay } from "@/components/ui/Overlay";
 import { Icon } from "@/components/ui/Icon";
-import { getPost } from "@/lib/mock/community";
+import { useRouter } from "next/navigation";
 import { usePreview } from "@/lib/preview-state";
 import { useOpenChallenge } from "@/components/challenge/useOpenChallenge";
-import type { CommunityPost } from "@/lib/types";
+import { dayLabel } from "@/lib/records";
 import { useToggleLike } from "./useToggleLike";
 
-function PostBody({ p }: { p: CommunityPost }) {
+function PostBody({ id }: { id: string }) {
+  const { state } = usePreview();
+  const p = state.community.find((post) => post.id === id);
+  if (!p) return <p>This photo is no longer available.</p>;
   return (
     <div className="detail-layout">
       {/* eslint-disable-next-line @next/next/no-img-element -- 시안과 같은 <img> */}
       <img className="detail-image" style={{ height: 280 }} src={p.image} alt={p.title} />
       <div>
-        <div className="dialog-eyebrow">SAMPLE STORY</div>
+        <div className="dialog-eyebrow">{p.sample ? "SAMPLE STORY" : "COMMUNITY MOMENT"}</div>
         <h3 style={{ fontSize: 27 }}>{p.title}</h3>
         {p.note !== p.title ? <p>{p.note}</p> : null}
         <div className="moment-author">
           <span className={`avatar ${p.color}`}>{p.initial}</span>
           <strong>{p.name}</strong>
-          <span>{p.place}</span>
+          <span>{p.createdAt ? dayLabel(p.createdAt) : p.place}</span>
         </div>
-        <div className="muted-box">
-          An illustrative community moment. The story and food photograph are sample content for this concept.
-        </div>
+        {p.sooPick && <div className="muted-box"><strong>Soo’s note</strong><p>“{p.sooPick}”</p></div>}
+        {p.sample && <p className="field-help">An illustrative community moment with a sample photo.</p>}
       </div>
     </div>
   );
@@ -35,15 +37,18 @@ function PostBody({ p }: { p: CommunityPost }) {
 
 function PostFooter({ id }: { id: string }) {
   const { state } = usePreview();
-  const toggleLike = useToggleLike();
+  const { toggleLike, pending, error } = useToggleLike();
   const openChallenge = useOpenChallenge();
+  const post = state.community.find((p) => p.id === id);
+  if (!post) return null;
   return (
     <>
-      <button className="btn btn-secondary" onClick={() => toggleLike(id)}>
+      {error && <p role="alert">{error}</p>}
+      <button className="btn btn-secondary" disabled={pending} aria-pressed={state.likes.includes(id)} onClick={() => toggleLike(id)}>
         <Icon name="heart" />
-        <span>{state.likes.includes(id) ? "A little love, sent" : "Send a little love"}</span>
+        <span>{pending ? "Saving…" : state.likes.includes(id) ? "A little love, sent" : "Send a little love"}</span>
       </button>
-      <button className="btn btn-primary" onClick={() => openChallenge(getPost(id)?.challenge ?? "comfort")}>
+      <button className="btn btn-primary" onClick={() => openChallenge(post.challenge)}>
         Try my own version
       </button>
     </>
@@ -52,16 +57,25 @@ function PostFooter({ id }: { id: string }) {
 
 export function useOpenPost() {
   const { openModal } = useOverlay();
+  const { state } = usePreview();
+  const router = useRouter();
   return useCallback(
     (id: string) => {
-      const p = getPost(id);
-      if (!p) return;
+      const p = state.community.find((post) => post.id === id);
+      if (!p) {
+        openModal({ title: "Photo unavailable", body: <p>This photo is no longer shared with the table.</p> });
+        return;
+      }
+      if (p.mine) {
+        router.push(`/me?moment=${encodeURIComponent(id)}`);
+        return;
+      }
       openModal({
         title: `${p.name}’s little moment`,
-        body: <PostBody p={p} />,
+        body: <PostBody id={id} />,
         footer: <PostFooter id={p.id} />,
       });
     },
-    [openModal],
+    [openModal, router, state.community],
   );
 }

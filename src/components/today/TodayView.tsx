@@ -6,7 +6,7 @@ import { createPortal } from "react-dom";
 import { useRouter } from "next/navigation";
 import { Icon } from "@/components/ui/Icon";
 import { usePreview } from "@/lib/preview-state";
-import { posts, sampleJoinedToday } from "@/lib/mock/community";
+import { todayParticipation } from "./participation";
 import { NextCards } from "@/components/challenge/NextCards";
 import { useOpenChallenge } from "@/components/challenge/useOpenChallenge";
 import { useOpenWatch } from "@/components/challenge/useOpenWatch";
@@ -32,11 +32,13 @@ export function TodayView() {
   const openWatch = useOpenWatch();
   const openPost = useOpenPost();
   const openCompose = useOpenCompose();
-  const own = state.submissions.find((s) => s.privacy === "community");
-  const comfortPosts = posts.filter((p) => p.challenge === "comfort");
-  const pick = comfortPosts.find((p) => p.sooPick);
-  const others = comfortPosts.filter((p) => p !== pick && p.twist).slice(0, 4);
-  const joined = sampleJoinedToday.comfort + (own ? 1 : 0);
+  const featured = state.challenges[0];
+  if (!featured) return <p className="empty-state">There are no open challenges yet.</p>;
+  const { own, joined } = todayParticipation(state, featured.id);
+  const posts = state.community.filter((p) => p.challenge === featured.id && !p.mine);
+  const pick = posts.find((p) => p.sooPick);
+  const others = posts.filter((p) => p !== pick).slice(0, 4);
+  const comfort = featured.id === "comfort";
 
   const go = (href: string) => {
     router.push(href);
@@ -59,17 +61,17 @@ export function TodayView() {
 
       <section className="together-hero">
         <div className="soo-scene">
-          <img src="/assets/soo-cooking.jpg" alt="Soo at her table in her original published video" />
+          <img src={featured.image} alt={featured.title} />
           <div className="scene-shade" />
-          <span className="scene-label">IT STARTED AT SOO’S TABLE</span>
-          <button className="scene-play" onClick={openWatch} aria-label="Watch Soo’s original kitchen story">
+          <span className="scene-label">{comfort ? "IT STARTED AT SOO’S TABLE" : featured.categoryLabel}</span>
+          {comfort && <button className="scene-play" onClick={openWatch} aria-label="Watch Soo’s original kitchen story">
             <Icon name="play" />
-          </button>
+          </button>}
           <div className="scene-bottom">
             <span className="soo-avatar" />
             <div>
-              <strong>A little comfort, made together.</strong>
-              <small>Inspired by Soo’s original kitchen story</small>
+              <strong>{featured.title}</strong>
+              <small>{comfort ? "Inspired by Soo’s original kitchen story" : featured.categoryLabel}</small>
             </div>
           </div>
         </div>
@@ -77,20 +79,21 @@ export function TodayView() {
           {/* 다른 사람들이 한 것 — 몇 명이 / 어떻게 다르게 / SOO가 본 것 (11/24) */}
           <div className="table-head">
             <div className="table-faces" aria-hidden="true">
-              {comfortPosts.slice(0, 5).map((p) => (
+              {posts.slice(0, 5).map((p) => (
                 <span key={p.id} className={`avatar ${p.color}`}>{p.initial}</span>
               ))}
             </div>
             <div>
-              <strong>{joined} tables joined today</strong>
-              <small>Same bowl, everyone’s own way · sample</small>
+              <strong>{joined} {joined === 1 ? "person" : "people"} shared today</strong>
+              <small>Public photos from this challenge</small>
             </div>
           </div>
-          <div className="table-mosaic">
+          <div className="table-mosaic" data-empty={!posts.length || undefined} data-single={posts.length === 1 || undefined}>
+            {!posts.length && <p className="empty-state">Photos from other fans will appear here.</p>}
             {pick ? (
               <button className="mosaic-pick" onClick={() => openPost(pick.id)} aria-label={`Open ${pick.name}’s moment, Soo’s pick`}>
                 <img src={pick.image} alt={pick.title} />
-                <span className="pick-badge">♡ Soo’s pick</span>
+                <span className="pick-badge">♡ Soo’s pick{pick.sample ? " · Sample" : ""}</span>
                 <span className="pick-note">
                   <span className="soo-avatar" />
                   <span>“{pick.sooPick}”</span>
@@ -100,23 +103,23 @@ export function TodayView() {
             {others.map((p) => (
               <button key={p.id} className="mosaic-tile" onClick={() => openPost(p.id)} aria-label={`Open ${p.name}’s moment`}>
                 <img src={p.image} alt={p.title} />
-                <span className="twist">{p.twist}</span>
+                <span className="twist">{p.twist || p.title}{p.sample ? " · Sample" : ""}</span>
               </button>
             ))}
           </div>
           {/* 내 자리 — 다른 팬 사진과 섞이지 않게 따로 (11/24) */}
           <button
             className={`my-turn${own ? " done" : ""}`}
-            onClick={() => (own ? go("/me") : openCompose({ challengeId: "comfort" }))}
+            onClick={() => (own ? go(`/me?moment=${encodeURIComponent(own.id)}`) : openCompose({ challengeId: featured.id }))}
           >
             {own ? (
-              <img src={own.image || "/assets/rice-1.jpg"} alt="Your shared moment" />
+              <img src={own.image || featured.cover} alt="Your saved moment" />
             ) : (
-              <span className="my-turn-avatar">O</span>
+              <span className="my-turn-avatar">Y</span>
             )}
             <span className="my-turn-text">
-              <small>{own ? "YOU’RE AT THE TABLE" : "YOUR TURN"}</small>
-              <strong>{own ? "Your bowl is here, too." : "Add your version here."}</strong>
+              <small>{own ? "YOUR SAVED MOMENT" : "YOUR TURN"}</small>
+              <strong>{own ? (own.privacy === "private" ? "Kept in your story." : "Your photo is here, too.") : "Add your version here."}</strong>
             </span>
             <span className="my-turn-action">{own ? "See it" : "+ Add photo"}
             </span>
@@ -125,15 +128,15 @@ export function TodayView() {
         <div className="hero-invite">
           <div>
             <span className="eyebrow">A CHALLENGE WE COULD TRY TOGETHER</span>
-            <strong>Your kind of comfort bowl.</strong>
+            <strong>{featured.short}</strong>
             <span>Take a photo when you’re done. A small version counts, too.</span>
           </div>
           <div>
-            <button className="btn btn-secondary" onClick={() => openChallenge("comfort")}>
+            <button className="btn btn-secondary" onClick={() => openChallenge(featured.id)}>
               <Icon name="book" />
-              How to make it
+              {comfort ? "How to make it" : "See the challenge"}
             </button>
-            <button className="btn btn-primary" onClick={() => openCompose({ challengeId: "comfort" })}>
+            <button className="btn btn-primary" onClick={() => openCompose({ challengeId: featured.id })}>
               <Icon name="camera" />
               Share my photo
             </button>
@@ -149,9 +152,9 @@ export function TodayView() {
         createPortal(
           <div className="mobile-join">
             <span>
-              YOUR COMFORT BOWL<small>A little moment, your own way.</small>
+              {featured.short}<small>A little moment, your own way.</small>
             </span>
-            <button className="btn btn-primary" onClick={() => openCompose({ challengeId: "comfort" })}>
+            <button className="btn btn-primary" onClick={() => openCompose({ challengeId: featured.id })}>
               <ComposeCameraIcon />
               Make my version
             </button>

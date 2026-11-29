@@ -1,14 +1,14 @@
 "use client";
 
-// 화면 상태(구독 여부·좋아요·투표·내 기록·SOO 반응).
-// 앱이 열릴 때 서버(DB)에서 한 번 읽고, 바꿀 때는 서버 함수(src/server/actions.ts)를 부른다.
-// 화면은 먼저 바뀌고(빠르게 보이게), 서버가 실패하면 서버 값으로 되돌린다.
-
-import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { usePathname } from "next/navigation";
+import { LatestRead } from "./latest-read";
 import type { PreviewState, Submission } from "@/lib/types";
 import { addAttempt, castVote, joinCircle, leaveCircle, loadState, sendReply, toggleLike } from "@/server/actions";
 
 export const defaultPreviewState = (): PreviewState => ({
+  challenges: [],
+  community: [],
   circle: false,
   likes: [],
   vote: "",
@@ -22,6 +22,7 @@ interface PreviewContextValue {
   state: PreviewState;
   /** 서버에서 처음 읽기 전에는 false */
   hydrated: boolean;
+  loadError: string;
   /** 서버에서 다시 읽기 (다른 화면에서 바뀐 것 반영) */
   refresh: () => Promise<void>;
   like: (postId: string) => Promise<boolean>;
@@ -40,87 +41,79 @@ export function PreviewStateProvider({ children }: { children: ReactNode }) {
   const [state, setState] = useState<PreviewState>(defaultPreviewState);
   const [hydrated, setHydrated] = useState(false);
 
-  const refresh = useCallback(async () => {
-    try {
-      setState(await loadState());
-    } catch (e) {
-      console.error("[with soo] could not load state", e);
-    } finally {
-      setHydrated(true);
-    }
-  }, []);
+  const [loadError, setLoadError] = useState("");
+  const [reads] = useState(() => new LatestRead());
+  const pathname = usePathname();
+  const pending = useRef(new Set<string>());
+
+  const refresh = useCallback(() => reads.run(loadState, (next) => {
+    setState(next);
+    setHydrated(true);
+    setLoadError("");
+  }, () => setLoadError("Your latest information could not be loaded.")), [reads]);
 
   useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- 처음 한 번 서버에서 읽는다
     void refresh();
-  }, [refresh]);
+    window.addEventListener("focus", refresh);
+    return () => {
+      reads.invalidate();
+      window.removeEventListener("focus", refresh);
+    };
+  }, [pathname, reads, refresh]);
 
-  /** 화면을 먼저 바꾸고 서버 함수를 부른다. 실패하면 서버 값으로 되돌린다 */
-  const optimistic = useCallback(
-    async (change: (prev: PreviewState) => PreviewState, call: () => Promise<unknown>) => {
-      setState(change);
-      try {
-        await call();
-        return true;
-      } catch (e) {
-        console.error("[with soo] save failed", e);
-        await refresh();
-        return false;
-      }
-    },
-    [refresh],
-  );
+  const save = useCallback(async <T,>(
+    key: string, call: () => Promise<T>, apply: (prev: PreviewState, result: T) => PreviewState,
+  ) => {
+    if (pending.current.has(key)) return false;
+    pending.current.add(key);
+    try {
+      const result = await call();
+      reads.invalidate();
+      setState((prev) => apply(prev, result));
+      void refresh();
+      return true;
+    } catch {
+      // The server may have committed a write whose response was lost.
+      void refresh();
+      return false;
+    } finally {
+      pending.current.delete(key);
+    }
+  }, [reads, refresh]);
 
-  const like = useCallback(
-    (postId: string) =>
-      optimistic(
-        (prev) => ({
-          ...prev,
-          likes: prev.likes.includes(postId) ? prev.likes.filter((x) => x !== postId) : [...prev.likes, postId],
-        }),
-        () => toggleLike(postId),
-      ),
-    [optimistic],
-  );
+  const like = useCallback((id: string) => save("like:" + id, () => toggleLike(id), (prev, liked) => {
+    const wasLiked = prev.likes.includes(id);
+    return {
+      ...prev,
+      likes: liked ? [...prev.likes.filter((key) => key !== id), id] : prev.likes.filter((key) => key !== id),
+      community: prev.community.map((p) => p.id === id
+        ? { ...p, likes: Math.max(0, p.likes + Number(liked) - Number(wasLiked)) } : p),
+    };
+  }), [save]);
 
-  const vote = useCallback(
-    (optionId: string) => optimistic((prev) => ({ ...prev, vote: optionId }), () => castVote(optionId)),
-    [optimistic],
-  );
-
-  const join = useCallback(
-    () => optimistic((prev) => ({ ...prev, circle: true }), () => joinCircle()),
-    [optimistic],
-  );
-
-  const leave = useCallback(
-    () => optimistic((prev) => ({ ...prev, circle: false }), () => leaveCircle()),
-    [optimistic],
-  );
+  const vote = useCallback((id: string) => save("vote", () => castVote(id), (prev) => ({ ...prev, vote: id })), [save]);
+  const join = useCallback(() => save("membership", joinCircle, (prev) => ({ ...prev, circle: true })), [save]);
+  const leave = useCallback(() => save("membership", leaveCircle, (prev) => ({ ...prev, circle: false })), [save]);
 
   const addSubmission = useCallback(async (input: NewSubmission) => {
     try {
       const saved = await addAttempt(input);
-      setState((prev) => ({ ...prev, submissions: [saved, ...prev.submissions] }));
+      reads.invalidate();
+      setState((prev) => ({ ...prev, submissions: [saved, ...prev.submissions.filter((s) => s.id !== saved.id)] }));
+      void refresh();
       return saved;
-    } catch (e) {
-      console.error("[with soo] could not save moment", e);
+    } catch {
+      void refresh();
       return null;
     }
-  }, []);
+  }, [reads, refresh]);
 
-  const reply = useCallback(
-    (recordId: string, text: string) =>
-      optimistic(
-        (prev) => ({ ...prev, creatorReplies: { ...prev.creatorReplies, [recordId]: text } }),
-        () => sendReply(recordId, text),
-      ),
-    [optimistic],
-  );
+  const reply = useCallback((id: string, text: string) => save("reply:" + id, () => sendReply(id, text),
+    (prev) => ({ ...prev, creatorReplies: { ...prev.creatorReplies, [id]: text } })), [save]);
 
   const value = useMemo(
-    () => ({ state, hydrated, refresh, like, vote, joinCircle: join, leaveCircle: leave, addSubmission, reply }),
-    [state, hydrated, refresh, like, vote, join, leave, addSubmission, reply],
+    () => ({ state, hydrated, loadError, refresh, like, vote, joinCircle: join, leaveCircle: leave, addSubmission, reply }),
+    [state, hydrated, loadError, refresh, like, vote, join, leave, addSubmission, reply],
   );
   return <PreviewContext.Provider value={value}>{children}</PreviewContext.Provider>;
 }

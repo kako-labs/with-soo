@@ -1,53 +1,91 @@
-# 인프라 넘김 메모 (2026-11-23 작성, 11/25 갱신, 송호현 → 전경연)
+# 로컬 개발 → 인프라 인계
 
-11/23 회의 결정 3: 송호현이 **로컬 DB 기반**으로 개발 → 전경연이 **설정을 바꿔 연결**.
-지금 앱은 로컬 DB로 끝까지 동작한다. 아래 표의 "바꿀 곳"만 손대면 실제 서비스에 붙는다.
+2026-11-29 갱신. 팀 요청에 맞춰 로컬 DB는 **SQLite**, 사진은 **로컬 파일**을 사용합니다. UI와 앱 기능은 이 저장 경계 위에서 동작하며, 실제 서비스의 인증·결제·운영 환경은 아래 지점에서 연결합니다.
 
-## 지금 상태
+## 인프라 담당자에게 넘길 경계
 
-| 부분 | 지금 (로컬) | 연결할 때 | 바꿀 곳 |
-|---|---|---|---|
-| DB | PGlite — 파일 속 진짜 Postgres (`.data/pglite`). 설치 필요 없음 | Postgres 서버 (Render 등) | `DATABASE_URL` 만 넣기. 표는 앱 시작 시 `drizzle/` SQL로 자동 생성 |
-| 사진 | `.data/uploads` 폴더, `/api/uploads/<이름>` 으로 보여 줌 | R2 등 (Render는 여러 대일 때 디스크 공유 안 됨) | `src/server/storage.ts` 의 `saveImage` / `readImage` |
-| 로그인 | 데모: 팬 Olivia, Creator preview는 Soo | Better Auth + Google | `src/server/auth.ts` 의 `currentUser` / `requireCreator`, `DEMO_MODE=false` |
-| 구독 결제 | `joinCircle()` 이 바로 켬 (결제 없음) | Stripe 등 | `src/server/actions.ts` 의 `joinCircle` → 결제 페이지, `users.circle` 은 웹훅에서 |
-| 라운지 새 메시지 | 20초마다 다시 불러옴 (`LoungeView`) | 실시간(웹소켓·SSE 등)이 필요하면 | `src/components/lounge/LoungeView.tsx` 의 `refresh` 주기 |
-| 배포 | `npm run build && npm start` | | 빌드·시작 명령 그대로 |
+| 부분 | 현재 구현 | 인프라 연결 작업 |
+|---|---|---|
+| 데이터 | `better-sqlite3` + Drizzle, `SQLITE_PATH`, WAL·외래키·자동 마이그레이션 | Node 프로세스가 쓰는 영속 디스크와 DB 백업·복구. 다른 DB로 전환한다면 스키마·마이그레이션·접속부 변환과 회귀 검증 필요 |
+| 사진 | `UPLOAD_DIR`, `saveImage` / `readImage`, `/api/uploads/<uuid>` | 영속 파일 볼륨 또는 R2/S3, 접근 권한과 URL 정책, 백업·보관 정책 |
+| 인증 | `currentUser` / `requireCreator`의 로컬 데모 경계 | 실제 세션·사용자·creator 권한 조회. `DEMO_MODE=false`에서 닫혀 있는 부분 연결 |
+| 구독 | `joinCircle` / `leaveCircle`가 로컬 상태를 변경 | 결제 화면과 검증된 웹훅, 서버에서 구독 자격 갱신. 클라이언트 가입 호출만으로 유료 자격을 주지 않도록 변경 |
+| 라운지 | 회원 검증, DB 메시지·하트, 20초 갱신 | 필요하면 실시간 전송, 운영 제한·모니터링 |
+| 배포 | `npm ci`, `npm run build`, `npm start` | Node 런타임, 환경 변수, 도메인·HTTPS·로그·프로세스 관리 |
 
-## 화면 (11/25)
+SQLite는 **기존 `DATABASE_URL`만 바꾸면 PostgreSQL로 전환되는 구조가 아닙니다.** 로컬 실행과 인계에 필요한 SQLite로 통일했습니다. 운영 DB 선택 후 해당 연결부와 스키마 차이를 별도 검증해야 합니다. 서버 여러 대나 임시 디스크 환경에서는 로컬 DB·사진 파일 공유 방식부터 결정하세요.
 
-- 팬 앱 `(fan)`: Today · 함께(사진 벽) · 내 기록(스탬프·참여 지도) · Circle(회원 카드)
-- SOO 관리자 화면 `(studio)` (11/27 재설계 — 사용자: “이렇게 다 나열하면 오히려 보기 불편할 거 같아”):
-  - `/studio` **Overview** (11/27 2차, 사용자: “더 딱 한 눈에 들어오게”) — 숫자 3개(매출·회원·주간 사진)를 누르면 바뀌는 큰 그래프 하나 + 답장 기다리는 수 카드(도전별 나눔) + 도전별 표 + 다음 도전 투표. 사진 줄은 Inbox와 겹쳐서 뺐다. 회원·매출·사진 합계는 예시 숫자(`src/lib/mock/studio.ts`의 `overviewSample`) → 결제·DB 집계로 바꿀 자리. 투표·회원 수는 DB 값을 더한다(`loadStudioStats`)
-  - `/studio/inbox` **Inbox** (11/27 4차, 사용자: “카드로 돼서 드래그할 수 있는 거 … 그 느낌으로” → 「겹친 카드 더미(스와이프)」 선택) — 「To answer / Sent」 탭 + 도전 거르기 + 가운데 큰 카드 한 장(뒤에 다음 카드가 겹쳐 보임). 카드를 어느 방향으로든 끌어 던지거나(11/27 사용자: “모든 방향 다 되게”) →/← 로 넘기고, 옆(휴대폰은 아래)에서 바로 note(빠른 문구 버튼은 사용자 결정으로 뺌). 보내면 카드가 날아가고 다음 장. 다시 해 본 팬은 카드 안 「First try / Now」. SOO 화면 전체 흰 바탕·연보라
-  - Overview 도전 표의 「Came back」(다시 해 본 비율) 칸은 사용자 결정으로 뺐다(11/27)
-  - `/studio/challenges` **Challenges** (11/27, 사용자: “챌린지를 등록하는 화면도 있어야 할 거 같아”) — 목록(Live·Scheduled·Draft, 처음 도전 3개는 고치지 않음) + 편집기(사진·제목·짧은 이름·분야(추천 9개 + 직접 적기)·SOO 이야기·준비물(쇼핑 링크 선택)·순서·지금 공개/날짜 예약/임시 저장·삭제. 「참여 방법 두 가지」·「걸리는 시간」 칸은 사용자 결정으로 뺌, DB 열은 빈 값). 오른쪽에 팬 앱 Today 카드 모양 미리보기. DB 표 `studio_challenges`(`drizzle/0002`). **아직 안 함: 새로 만든 도전을 팬 앱 Today·Inbox 거르기·Overview 표에 띄우기**(팬 앱은 아직 `src/lib/mock/challenges.ts`를 읽음)
-  - 예시 팬 요청 약 30건(`studioSampleRecords`, 사진 벽 사진으로 만듦)이 실제 DB 요청과 섞여 보인다. 일부는 이미 보낸 note(예시)가 있다
-- **Circle 라운지 `(lounge)`: `/lounge` — 구독자(Circle)만 쓰는 대화방 하나.** 서버(`requireMember`)도 회원이 아니면 읽기·쓰기를 막는다
+`DEMO_MODE=true`는 팬과 관리자 화면을 로그인 없이 시연하는 개발 모드입니다. 실제 외부 사용자에게 공개하기 전에 인증과 creator 권한을 연결하고, 데모 모드를 끕니다. 업로드 경로는 로컬 파일 URL이며, 운영 환경의 비공개 이미지 인증·서명 URL 정책은 저장소/인증 연결 작업에 포함합니다.
 
-## 구조
+## 저장 계약
 
-- `src/server/db/schema.ts` — 표 7개: `users`, `attempts`(참여 사진), `reactions`(SOO note), `likes`, `votes`, `messages`(라운지 대화, 11/25), `studio_challenges`(SOO가 만든 도전, 11/27)
-- `src/server/db/index.ts` — 연결 + 마이그레이션 적용 + 데모 사용자(olivia, soo) + **빈 DB면 Olivia의 시연용 기록**(사진 4장·SOO note 1개·라운지 메시지 1개)
-- `src/server/actions.ts` — 화면이 부르는 서버 함수. 모두 `auth.ts`로 사용자 확인
-  - `loadState` `toggleLike` `castVote` `joinCircle` `leaveCircle` `addAttempt` `loadCreatorQueue` `sendReply` `loadChannel` `sendMessage` · 관리자 `loadStudioStats` `loadStudioChallenges` `saveStudioChallenge` `deleteStudioChallenge`
-  - SOO에게 보내기: Circle 회원이 체크한 것만, **횟수 제한 없음**(11/24). 재도전 연결은 서버가 정한다
-- `src/app/api/uploads/` — 사진 올리기(POST)·보기(GET)
-- `src/lib/preview-state.tsx` — 화면 쪽 상태. 처음에 `loadState`, 바꿀 때 서버 함수 호출
-- 콘텐츠는 아직 `src/lib/mock/` 코드 (DB에 안 넣음): 도전, 가상 팬 사진(`wall.ts`, 112장), 라운지 예시 대화(`chat.ts`), 지도 예시
-- 가상 팬 사진 `public/assets/fans/` 는 Pexels 무료 사진(출처 표기 불필요). 이름·글은 지어낸 예시
+- 기본 DB: `.data/with-soo.sqlite`. `SQLITE_PATH`로 변경합니다.
+- 기본 사진: `.data/uploads`. `UPLOAD_DIR`로 변경합니다.
+- SQLite 표: `users`, `attempts`, `reactions`, `likes`, `votes`, `messages`, `studio_challenges`, `message_hearts`, `demo_seed`.
+- 날짜는 SQLite 정수 밀리초, 앱 안에서는 `Date`, 화면 전달은 숫자 타임스탬프입니다. Boolean은 SQLite 정수, 준비물·순서는 JSON 텍스트로 보존합니다.
+- 사용자의 참여·답글·좋아요·투표·Circle 상태·대화·하트가 영속됩니다. 사진은 DB에 URL을 저장하고 파일은 따로 보존합니다.
+- `getDb()`는 연결을 재사용하고 실패한 초기화는 다음 요청에서 재시도합니다. `openDatabase(path, { seedDemo })`는 이관·테스트 등 명시적 사용용이며 기본값은 시드 없음입니다.
+- SQLite 마이그레이션은 `drizzle/sqlite/`를 사용합니다. 루트의 기존 PostgreSQL 마이그레이션은 PGlite 이관을 위해 보관합니다.
+- 데모 초기화는 빈 DB에서 한 번만 실행합니다. 기존 데이터가 있거나 초기화가 끝난 DB에는 시연 기록을 다시 넣지 않습니다.
 
-## 표를 바꿀 때
+## 앱에서 완성한 연결
+
+공개된 사용자 정의 도전은 Today·상세·참여·커뮤니티·지도·Inbox 필터·Overview에 연결됩니다. 신규 공개 도전을 먼저 보여 주며 기본 도전 세 개도 계속 참여할 수 있습니다. `draft`와 아직 시작하지 않은 `scheduled` 도전은 팬 목록에서 제외하고 서버의 `addAttempt`에서도 막습니다. 예약의 날짜 기준은 **Asia/Seoul 00:00**이며 2월 31일 같은 잘못된 날짜는 저장할 수 없습니다.
+
+참여 기록은 도전의 짧은 제목을 함께 저장합니다. 도전이 삭제·비공개 처리되어도 과거 기록·답글·통계 제목은 남고 신규 참여만 막습니다. 재도전의 이전 기록은 서버가 같은 사용자의 같은 도전에서 연결합니다.
+
+공개 커뮤니티는 DB에서 `visibility=community`인 기록만 조회합니다. 비공개 기록과 그 답글은 다른 팬의 공개 피드로 보내지 않습니다. 본인 기록과 크리에이터에게 보낸 요청은 각 권한 경계에서 따로 조회합니다. 유튜브 소개 동의와 앱 공개 여부는 서로 독립적입니다.
+
+SOO에게 보내기는 Circle 회원이 선택한 기록만 허용합니다. 횟수 제한과 답글 보장 기간은 두지 않습니다. 크리에이터의 답글은 저장이 성공한 뒤 화면에 반영하고, 실패하면 작성 내용을 유지합니다. Inbox는 처음 한 번의 캐시로 고정하지 않고 다시 들어오거나 포커스가 돌아올 때 갱신하며 수동 재시도도 제공합니다.
+
+실제 공개 사진·좋아요·라운지 메시지 하트는 팬을 바꿔도 공유됩니다. 라운지는 서버에서 회원을 확인하며, 사진 첨부는 본인이 저장한 기록에서만 허용합니다. 데모 사진 벽/대화/Inbox 카드는 예시 표시를 유지합니다. 실측 Overview 숫자에는 비영속 샘플 값을 더하지 않으며, 결제 전 매출이나 없는 회원 이력을 만들어 보여 주지 않습니다.
+
+참여 지도는 실제 저장 날짜와 기록 ID를 사용합니다. 기록 세 개로 제한하지 않으며, 같은 날의 여러 기록·월 말·연말·연초를 월별로 볼 수 있습니다. 기록 링크는 `/me?moment=<attemptId>`입니다. 사용자가 읽는 위치와 입력 중인 라운지 초안은 배경 갱신 때문에 사라지지 않도록 처리합니다.
+
+참여·라운지 메시지·Studio 도전 생성은 같은 초안의 요청 ID를 재사용하여 응답 유실 후 재시도로 중복 저장되지 않도록 합니다. 다만 Studio의 한 탭이 생성 응답을 받지 못한 사이 다른 탭에서 해당 도전을 삭제하고 원래 탭이 다시 생성 요청을 보내면 도전이 다시 만들어질 수 있습니다. 여러 관리자 탭의 삭제를 항상 우선해야 한다면 삭제 후에도 생성 ID를 보관하는 추가 정책이 필요합니다.
+
+## 기존 개발 데이터 이관
+
+앱을 끄고 먼저 `.data` 전체를 별도 위치에 복사해 둡니다. PGlite를 다른 위치에 두었거나 `UPLOAD_DIR`가 별도 경로라면 그 경로도 함께 백업합니다.
 
 ```bash
-# src/server/db/schema.ts 수정 후
-npm run db:generate   # drizzle/ 에 새 SQL 생성 → 커밋
+# 기존 앱을 종료한 상태에서
+cp -a .data .data-backup-before-sqlite
+npm ci
+npm run db:import-pglite -- .data/pglite .data/with-soo.sqlite
+npm run dev
 ```
-앱이 시작할 때 아직 안 한 SQL만 적용한다. 지우는 변경은 피하고 추가만.
-데모 기록을 처음 상태로 되돌리려면 서버를 끄고 `.data` 폴더를 지운 뒤 다시 켠다.
 
-## 확인한 것 / 안 한 것
+백업 폴더 이름은 이미 존재하지 않는 것을 사용합니다. 이관 CLI는 원본을 임시 복사한 후 복사본에만 기존 마이그레이션을 적용하고, ID·날짜·참여 연결·답글·동의 값·배열·이미지 URL을 보존하여 기존 일곱 테이블을 한 트랜잭션으로 옮깁니다. 대상 DB가 차 있으면 중단합니다. 앱이 먼저 만들어 둔 데모 SQLite가 있다면 새 파일 경로로 이관한 뒤 `SQLITE_PATH`를 변경합니다. 원본 폴더와 사진 파일을 지우지 않습니다.
 
-- 확인: 빌드·타입·린트 통과. 빈 로컬 DB에서 브라우저 흐름(사진 올리기·서버 저장·SOO note → 팬 알림·라운지 쓰기 후 새로고침 유지 등). 서버를 껐다 켜도 기록 유지.
-- 안 함: **`DATABASE_URL`로 실제 Postgres 서버에 붙이는 것은 아직 안 돌려 봤다.** 같은 SQL·같은 Drizzle이라 붙을 것으로 보지만 처음 연결 때 확인 필요.
-- 아직 없음: 다른 실제 사용자가 "앱에 공개"한 사진을 함께 탭에 보여 주기(지금은 내 것 + 가상 팬). 로그인이 붙어 사용자가 여러 명이 되면 필요. 라운지 하트는 화면에만 표시(저장 안 함).
+## 백업·새 시연 데이터
+
+앱을 종료한 뒤 SQLite 파일뿐 아니라 `.data` 전체와 별도 업로드 경로를 같이 복사합니다. WAL을 사용하므로 실행 중 DB 본체 하나만 복사하는 방식은 피합니다. 운영 중 무중단 백업이 필요하면 SQLite backup API 기반의 일관된 스냅샷과 사진 보존 정책을 정합니다.
+
+새 시연을 위해 기존 기록을 지울 필요는 없습니다. 새 DB·업로드 경로를 사용하면 됩니다.
+
+```bash
+SQLITE_PATH=.data/fresh-demo.sqlite UPLOAD_DIR=.data/fresh-uploads npm run dev
+```
+
+복구할 때는 앱을 종료하고 백업 DB와 사진을 동일한 경로 계약으로 되돌린 뒤, 저장된 사진 URL과 참여·답글 개수를 확인합니다.
+
+## 검증
+
+```bash
+npm test
+npm run lint
+npm run build
+npm run smoke
+```
+
+자동 테스트는 실제 임시 SQLite/PGlite 파일을 사용합니다. 인증 테스트에서는 Next의 요청 쿠키 경계만 대체하며, DB 동작은 대체하지 않습니다. DB 재열기, 날짜·Boolean·JSON, 한 번만 시드, 이관 후 ID/관계 보존·원본 불변·대상 보호·실패 롤백, 예약 공개, 사용자별 공개 범위, 참여→Inbox→답글, 좋아요·하트·투표 영속성과 지도 날짜 경계를 검증합니다.
+
+실행한 검증의 결과와 환경상 제한은 `docs/verification/2026-11-29-local-handoff.md`에 기록합니다. 배포 환경의 실제 인증·결제 웹훅·운영 저장소는 로컬 테스트 결과와 별도로 인수 검증해야 합니다.
+
+## 유지한 제품 결정
+
+- Inbox의 카드 더미·모든 방향 스와이프·옆에서 답글 쓰는 구조를 유지합니다.
+- 빠른 답글 템플릿, 월 두 번 답글 제한, 7일 답글 보장은 추가하지 않습니다.
+- 도전 편집기의 참여 방법 두 칸·걸리는 시간 칸은 다시 노출하지 않습니다.
+- 삭제하기로 한 별도 달력·리스트·저널·검색·설정·About·동영상 업로드 화면은 복원하지 않습니다.

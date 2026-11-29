@@ -40,6 +40,12 @@ export type PostKind = "first" | "own" | "again";
 
 export interface CommunityPost {
   id: string;
+  userId?: string;
+  createdAt?: number;
+  /** True only for explicitly displayed demo content. */
+  sample?: boolean;
+  /** Calculated by the server for the current viewer. */
+  mine?: boolean;
   /** 어느 도전에 올린 것인지 */
   challenge: ChallengeId;
   name: string;
@@ -105,6 +111,7 @@ export interface StudioRecord {
   createdAt?: number;
   /** 사진 세로/가로 비율 (사진 벽 배치용, 모르면 원래 크기로) */
   ratio?: number;
+  sample?: boolean;
 }
 
 /** 관리자 화면 첫 화면 숫자 (DB에서 센 것) */
@@ -113,10 +120,19 @@ export interface StudioStats {
   votes: Record<string, number>;
   /** DB의 Circle 회원 수 */
   members: number;
+  photos: number;
+  photosByChallenge: Record<string, number>;
+  /** Saved titles keep archived challenge metrics readable. */
+  photosChallengeTitles: Record<string, string>;
+  /** Seven calendar days in Asia/Seoul, oldest first. */
+  dailyPhotos: { date: string; count: number }[];
 }
 
 /** 지금 사용자의 화면 상태 (서버 DB에서 읽음: src/server/actions.ts loadState) */
 export interface PreviewState {
+  challenges: Challenge[];
+  /** Public posts only; likes already include this viewer's saved like. */
+  community: CommunityPost[];
   circle: boolean;
   likes: string[];
   vote: string;
@@ -141,6 +157,8 @@ export interface ChatMessage {
   soo?: boolean;
   /** 받은 하트 수 */
   hearts?: number;
+  hearted?: boolean;
+  sample?: boolean;
   /** 사진이 어느 도전인지 */
   tag?: string;
   /** 쓴 시각(ms) */

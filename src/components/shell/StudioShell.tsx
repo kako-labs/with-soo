@@ -18,7 +18,7 @@ export function StudioShell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const { queue } = useStudioQueue();
   const now = useNow();
-  const waiting = queue ? queue.records.filter((r) => !queue.replies[r.id]).length : 0;
+  const waiting = queue?.records.filter((r) => !r.sample && !queue.replies[r.id]).length ?? 0;
 
   useEffect(() => {
     window.scrollTo(0, 0);

@@ -1,55 +1,52 @@
 "use client";
 
-// 관리자 화면(Overview·Inbox)이 같이 쓰는 팬 기록 목록. 화면을 옮겨도 다시 받지 않게 모듈에 둔다.
-import { useCallback, useEffect, useState } from "react";
-import { loadCreatorQueue } from "@/server/actions";
-import type { StudioRecord } from "@/lib/types";
+import { useEffect, useState, useSyncExternalStore } from "react";
+import { usePathname } from "next/navigation";
+import { loadCreatorQueue, loadStudioChallenges, loadStudioStats } from "@/server/actions";
+import { createStudioResource } from "./studio-resource";
 
-export interface StudioQueue {
-  records: StudioRecord[];
-  replies: Record<string, string>;
-}
+const queueResource = createStudioResource(loadCreatorQueue);
+const challengesResource = createStudioResource(loadStudioChallenges);
+const statsResource = createStudioResource(loadStudioStats);
 
-let cache: StudioQueue | null = null;
-const listeners = new Set<(q: StudioQueue) => void>();
-
-function publish(q: StudioQueue) {
-  cache = q;
-  listeners.forEach((l) => l(q));
+function useStudioResource<T>(resource: ReturnType<typeof createStudioResource<T>>) {
+  const pathname = usePathname();
+  const snapshot = useSyncExternalStore(resource.subscribe, resource.getSnapshot, resource.getServerSnapshot);
+  useEffect(() => resource.connect(window, pathname), [resource, pathname]);
+  return { ...snapshot, refresh: resource.refresh, update: resource.update };
 }
 
 /** Overview에서 고른 사진·도전을 Inbox가 열 때 이어받는다 */
-export const inboxFocus: { id?: string; challenge?: string; tab?: "waiting" | "sent" } = {};
+export const inboxFocus: { id?: string; challenge?: string | null; tab?: "waiting" | "sent" } = {};
+
+function markSent(id: string, text: string) {
+  queueResource.update((queue) => queue && { ...queue, replies: { ...queue.replies, [id]: text } });
+  void queueResource.refresh();
+}
 
 export function useStudioQueue() {
-  const [queue, setQueue] = useState<StudioQueue | null>(cache);
+  const { data: queue, pending, error, refresh } = useStudioResource(queueResource);
+  return { queue, pending, error, refresh, markSent };
+}
 
-  useEffect(() => {
-    listeners.add(setQueue);
-    if (!cache) {
-      loadCreatorQueue()
-        .then(publish)
-        .catch(() => publish({ records: [], replies: {} }));
-    }
-    return () => {
-      listeners.delete(setQueue);
-    };
-  }, []);
+export function useStudioChallenges() {
+  return useStudioResource(challengesResource);
+}
 
-  const markSent = useCallback((id: string, text: string) => {
-    if (cache) publish({ ...cache, replies: { ...cache.replies, [id]: text } });
-  }, []);
-
-  return { queue, markSent };
+export function useStudioStats() {
+  return useStudioResource(statsResource);
 }
 
 /** 지금 시각. 미리 그리는 단계에서는 0, 화면에 붙은 뒤에 정한다 (Next 16 Cache Components) */
-export function useNow(): number {
+export function useNow(revision?: unknown): number {
   const [now, setNow] = useState(0);
   useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- 화면에 붙은 뒤 한 번 정한다
-    setNow(Date.now());
-  }, []);
+    const onFocus = () => setNow(Date.now());
+    // Read the browser clock after hydration and each refresh.
+    onFocus();
+    window.addEventListener("focus", onFocus);
+    return () => window.removeEventListener("focus", onFocus);
+  }, [revision]);
   return now;
 }
 
@@ -62,8 +59,4 @@ export function ageLabel(createdAt: number | undefined, now: number): string {
   if (h < 1) return "now";
   if (h < 24) return `${h}h`;
   return `${Math.floor(h / 24)}d`;
-}
-
-export function ageDays(createdAt: number | undefined, now: number): number {
-  return createdAt && now ? (now - createdAt) / (24 * HOUR) : 0;
 }

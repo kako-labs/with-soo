@@ -5,7 +5,7 @@
 import { useCallback } from "react";
 import { useOverlay } from "@/components/ui/Overlay";
 import { Icon } from "@/components/ui/Icon";
-import { challenges } from "@/lib/mock/challenges";
+import { usePreview } from "@/lib/preview-state";
 import { useOpenCompose } from "@/components/compose/useOpenCompose";
 import type { ChallengeId } from "@/lib/types";
 
@@ -13,6 +13,8 @@ import type { ChallengeId } from "@/lib/types";
 
 function ChallengeFooter({ id }: { id: ChallengeId }) {
   const openCompose = useOpenCompose();
+  const { state } = usePreview();
+  if (!state.challenges.some((c) => c.id === id)) return null;
   return (
     <button className="btn btn-primary" onClick={() => openCompose({ challengeId: id })}>
       <Icon name="camera" />
@@ -22,7 +24,9 @@ function ChallengeFooter({ id }: { id: ChallengeId }) {
 }
 
 function DetailBody({ id }: { id: ChallengeId }) {
-  const c = challenges[id] ?? challenges.comfort;
+  const { state } = usePreview();
+  const c = state.challenges.find((challenge) => challenge.id === id);
+  if (!c) return <p>This challenge is no longer available.</p>;
   const cut = c.title.indexOf(". ");
   const titleHead = cut >= 0 ? c.title.slice(0, cut + 1) : c.title;
   const titleTail = cut >= 0 ? c.title.slice(cut + 2) : "";
@@ -98,11 +102,10 @@ export function useOpenChallenge() {
   const { openModal } = useOverlay();
   return useCallback(
     (id: string) => {
-      const cid = challenges[id] ? id : "comfort";
       openModal({
         title: "A little thing to try",
-        body: <DetailBody key={++openCount} id={cid} />,
-        footer: <ChallengeFooter id={cid} />,
+        body: <DetailBody key={++openCount} id={id} />,
+        footer: <ChallengeFooter id={id} />,
       });
     },
     [openModal],

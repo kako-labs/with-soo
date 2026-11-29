@@ -6,9 +6,7 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { challengeList } from "@/lib/mock/challenges";
-import { posts } from "@/lib/mock/community";
-import { wallPosts } from "@/lib/mock/wall";
+import type { CommunityPost } from "@/lib/types";
 import { usePreview } from "@/lib/preview-state";
 import { Icon } from "@/components/ui/Icon";
 import { useOpenPost } from "./useOpenPost";
@@ -16,20 +14,7 @@ import { useToggleLike } from "./useToggleLike";
 
 /* eslint-disable @next/next/no-img-element */
 
-interface Tile {
-  key: string;
-  challenge: string;
-  image: string;
-  ratio: number;
-  name: string;
-  initial: string;
-  color: string;
-  note: string;
-  likes: number;
-  mine?: boolean;
-  soo?: boolean;
-  postId?: string;
-}
+type Tile = CommunityPost & { ratio?: number; soo?: boolean };
 
 const PAGE = 48;
 
@@ -39,58 +24,7 @@ export function TogetherView() {
   const [shown, setShown] = useState(PAGE);
   const more = useRef<HTMLDivElement>(null);
 
-  const tiles = useMemo<Tile[]>(() => {
-    const own: Tile[] = state.submissions
-      .filter((s) => s.privacy === "community" && s.image)
-      .map((s) => ({
-        key: s.id,
-        challenge: s.challenge,
-        image: s.image,
-        ratio: 1,
-        name: "You",
-        initial: "O",
-        color: "olive",
-        note: s.note || s.title,
-        likes: 0,
-        mine: true,
-        soo: !!state.creatorReplies?.["local:" + s.id],
-      }));
-    // 예시 팬 글은 사진이 겹치는 것을 빼고 (같은 사진이 벽에 두 번 보이지 않게)
-    const seen = new Set<string>();
-    const base: Tile[] = posts.filter((p) => !seen.has(p.image) && seen.add(p.image)).map((p) => ({
-      key: p.id,
-      challenge: p.challenge,
-      image: p.image,
-      ratio: 1.15,
-      name: p.name,
-      initial: p.initial,
-      color: p.color,
-      note: p.title,
-      likes: p.likes,
-      soo: !!p.sooPick,
-      postId: p.id,
-    }));
-    const wall: Tile[] = wallPosts.map((p) => ({
-      key: p.id,
-      challenge: p.challenge,
-      image: p.image,
-      ratio: p.ratio,
-      name: p.name,
-      initial: p.initial,
-      color: p.color,
-      note: p.note,
-      likes: p.likes,
-      soo: p.soo,
-      postId: p.id,
-    }));
-    // 내 사진 → 예시 팬 사진과 벽 사진을 섞어서 (같은 사진끼리 몰리지 않게)
-    const mixed: Tile[] = [];
-    const rest = [...wall];
-    base.forEach((b, i) => {
-      mixed.push(b, ...rest.splice(0, i < 3 ? 2 : 4));
-    });
-    return [...own, ...mixed, ...rest];
-  }, [state.submissions, state.creatorReplies]);
+  const tiles: Tile[] = state.community;
 
   const counts = useMemo(() => {
     const c: Record<string, number> = {};
@@ -98,6 +32,7 @@ export function TogetherView() {
     return c;
   }, [tiles]);
 
+  const realCount = tiles.filter((t) => !t.sample).length;
   const list = filter === "all" ? tiles : tiles.filter((t) => t.challenge === filter);
   const visible = list.slice(0, shown);
 
@@ -113,7 +48,7 @@ export function TogetherView() {
     );
     io.observe(el);
     return () => io.disconnect();
-  }, [filter, shown]);
+  }, [filter, shown, list.length]);
 
   const pick = (id: string) => {
     setFilter(id);
@@ -129,7 +64,7 @@ export function TogetherView() {
             Our little <em>moments.</em>
           </h1>
           <p>
-            <strong>{tiles.length}</strong> moments from people trying the same little things this week.
+            <strong>{realCount}</strong> public {realCount === 1 ? "moment" : "moments"} shared at the table.{tiles.some((p) => p.sample) && " Sample stories are also on display."}
           </p>
         </div>
         {state.circle ? (
@@ -143,7 +78,7 @@ export function TogetherView() {
         <button role="tab" aria-selected={filter === "all"} className={filter === "all" ? "on" : ""} onClick={() => pick("all")}>
           Everything <span>{tiles.length}</span>
         </button>
-        {challengeList.map((c) => (
+        {state.challenges.map((c) => (
           <button key={c.id} role="tab" aria-selected={filter === c.id} className={filter === c.id ? "on" : ""} onClick={() => pick(c.id)}>
             <img src={c.cover} alt="" />
             {c.short} <span>{counts[c.id] ?? 0}</span>
@@ -153,7 +88,7 @@ export function TogetherView() {
 
       <div className="wall">
         {visible.map((t) => (
-          <WallTile key={t.key} t={t} />
+          <WallTile key={t.id} t={t} />
         ))}
       </div>
       {shown < list.length ? <div ref={more} className="wall-more" aria-hidden="true" /> : <p className="wall-end">That’s everyone for now.</p>}
@@ -164,20 +99,20 @@ export function TogetherView() {
 function WallTile({ t }: { t: Tile }) {
   const router = useRouter();
   const openPost = useOpenPost();
-  const toggleLike = useToggleLike();
+  const { toggleLike, pending } = useToggleLike();
   const { state } = usePreview();
-  const liked = t.postId ? state.likes.includes(t.postId) : false;
+  const liked = state.likes.includes(t.id);
   return (
-    <figure className={`wall-tile ${t.mine ? "mine" : ""}`} style={{ "--r": t.ratio } as CSSProperties}>
+    <figure className={`wall-tile ${t.mine ? "mine" : ""}`} style={{ "--r": t.ratio ?? 1.1 } as CSSProperties}>
       <button
         className="wall-open"
-        onClick={() => (t.postId ? openPost(t.postId) : router.push("/me"))}
+        onClick={() => t.mine ? router.push(`/me?moment=${encodeURIComponent(t.id)}`) : openPost(t.id)}
         aria-label={t.mine ? "Open your moment" : `Open ${t.name}’s moment`}
       >
         <img src={t.image} alt="" loading="lazy" decoding="async" />
       </button>
       {t.mine ? <span className="wall-you">You</span> : null}
-      {t.soo ? (
+      {t.soo || t.sooPick ? (
         <span className="wall-soo" title="Soo left a note">
           <img src="/assets/soo-story.jpg" alt="" />
         </span>
@@ -185,15 +120,13 @@ function WallTile({ t }: { t: Tile }) {
       <figcaption>
         <span className={`avatar ${t.color}`}>{t.initial}</span>
         <span>
-          <strong>{t.name}</strong>
+          <strong>{t.mine ? "You" : t.name}{t.sample ? " · Sample" : ""}</strong>
           <small>{t.note}</small>
         </span>
-        {t.postId ? (
-          <button className={`wall-like ${liked ? "liked" : ""}`} onClick={() => toggleLike(t.postId!)} aria-label="Send a little love">
-            <Icon name="heart" />
-            {t.likes + (liked ? 1 : 0)}
-          </button>
-        ) : null}
+        <button className={`wall-like ${liked ? "liked" : ""}`} disabled={pending} aria-pressed={liked}
+          onClick={() => toggleLike(t.id)} aria-label="Send a little love">
+          <Icon name="heart" />{t.likes}
+        </button>
       </figcaption>
     </figure>
   );

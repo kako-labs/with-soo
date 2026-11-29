@@ -6,7 +6,7 @@
 //   구독 전 = 이름이 비어 있는 카드 + 가입 / 구독 후 = 내 이름이 찍힌 카드 + 최근 note + 숫자 3개
 import { Icon } from "@/components/ui/Icon";
 import { usePreview } from "@/lib/preview-state";
-import { challenges } from "@/lib/mock/challenges";
+import { useState } from "react";
 import { voteOptions } from "@/lib/mock/circle";
 import { sampleMembers } from "@/lib/mock/chat";
 import { dayLabel, submittedAt } from "@/lib/records";
@@ -20,7 +20,7 @@ import Link from "next/link";
 const PRICE = "$3.99";
 
 /** 회원 카드 + 뒤에 겹친 SOO의 note */
-function MemberCard({ name, since, note, empty }: { name?: string; since?: string; note?: string; empty?: boolean }) {
+function MemberCard({ name, note, empty }: { name?: string; note?: string; empty?: boolean }) {
   return (
     <div className={`mc-visual ${empty ? "empty" : ""}`} aria-hidden="true">
       <div className="mc-note">
@@ -39,12 +39,12 @@ function MemberCard({ name, since, note, empty }: { name?: string; since?: strin
         <div className="mc-card-name">{name ?? "Your name"}</div>
         <div className="mc-card-row">
           <span>
-            <small>MEMBER SINCE</small>
-            {since ?? "—"}
+            <small>MEMBERSHIP</small>
+            {empty ? "—" : "Circle"}
           </span>
           <span>
-            <small>NO.</small>
-            {empty ? "0129" : "0128"}
+            <small>MODE</small>
+            Preview
           </span>
         </div>
         <i className="mc-sheen" />
@@ -100,30 +100,44 @@ function JoinCircle() {
 }
 
 function MyCircle() {
-  const { state, hydrated, vote, leaveCircle } = usePreview();
+  const { state, vote, leaveCircle } = usePreview();
   const openCompose = useOpenCompose();
   const { toast } = useOverlay();
   const requests = state.submissions.filter((s) => s.request).sort((a, b) => submittedAt(b) - submittedAt(a));
   const replied = requests.filter((s) => state.creatorReplies?.["local:" + s.id]);
   const latestNote = replied[0] ? state.creatorReplies["local:" + replied[0].id] : undefined;
-  const first = [...state.submissions].sort((a, b) => submittedAt(a) - submittedAt(b))[0];
-  const since =
-    hydrated && first ? new Date(submittedAt(first)).toLocaleDateString("en-US", { month: "short", year: "numeric" }).toUpperCase() : "";
-  const renews = hydrated
-    ? new Date(new Date().getFullYear(), new Date().getMonth() + 1, 1).toLocaleDateString("en-US", { month: "short", day: "numeric" })
-    : "";
+  const [pending, setPending] = useState<"vote" | "leave" | null>(null);
+  const [error, setError] = useState("");
+  async function saveVote(id: string) {
+    if (pending) return;
+    setError("");
+    setPending("vote");
+    const ok = await vote(id);
+    setPending(null);
+    if (ok) toast("Your vote is in.");
+    else setError("Your vote could not be saved. Choose an option to try again.");
+  }
+  async function leave() {
+    if (pending) return;
+    setError("");
+    setPending("leave");
+    const ok = await leaveCircle();
+    setPending(null);
+    if (ok) toast("You left the Circle preview.");
+    else setError("Your membership could not be updated. Please try again.");
+  }
   const here = sampleMembers.filter((m) => m.online);
 
   return (
     <div className="co">
       <section className="mc-stage member">
-        <MemberCard name="Olivia" since={since} note={latestNote} />
+        <MemberCard name="You" note={latestNote} />
         <div className="mc-copy">
           <span className="co-eyebrow">YOU’RE IN SOO’S CIRCLE</span>
           <h1>
-            Welcome back,
+            Welcome back
             <br />
-            <em>Olivia.</em>
+            <em>to the Circle.</em>
           </h1>
           <div className="mc-stats">
             <div>
@@ -135,8 +149,8 @@ function MyCircle() {
               <small>{replied.length === 1 ? "note back" : "notes back"}</small>
             </div>
             <div>
-              <strong>{renews || "—"}</strong>
-              <small>renews · {PRICE}</small>
+              <strong>{state.vote ? "1" : "0"}</strong>
+              <small>vote cast</small>
             </div>
           </div>
           <p>Send as many as you like. Soo writes back to the moments that speak to her, so not every photo gets a note, and that’s okay.</p>
@@ -154,7 +168,7 @@ function MyCircle() {
               </span>
               <span>
                 <strong>The lounge</strong>
-                <small>{here.length} here now</small>
+                <small>Sample members</small>
               </span>
               <span className="mc-arrow">→</span>
             </Link>
@@ -169,7 +183,7 @@ function MyCircle() {
           <div className="co-req-row">
             {requests.map((s) => {
               const reply = state.creatorReplies?.["local:" + s.id];
-              const c = challenges[s.challenge];
+              const c = state.challenges.find((challenge) => challenge.id === s.challenge);
               return (
                 <article key={s.id} className={`co-req ${reply ? "replied" : "waiting"}`}>
                   <span className="co-req-photo">
@@ -197,10 +211,8 @@ function MyCircle() {
               key={o.id}
               className={`co-vote-opt ${state.vote === o.id ? "picked" : ""}`}
               aria-pressed={state.vote === o.id}
-              onClick={() => {
-                vote(o.id);
-                toast("Your vote is in.");
-              }}
+              disabled={pending !== null}
+              onClick={() => void saveVote(o.id)}
             >
               <img src={o.image} alt="" />
               <span>{o.title}</span>
@@ -209,8 +221,10 @@ function MyCircle() {
         </div>
       </section>
 
-      <button className="co-leave" onClick={() => leaveCircle()}>
-        Leave Circle (preview)
+      {error && <p className="form-error" role="alert">{error}</p>}
+      {pending === "vote" && <p role="status">Saving your vote…</p>}
+      <button className="co-leave" disabled={pending !== null} onClick={leave}>
+        {pending === "leave" ? "Leaving…" : "Leave Circle (preview)"}
       </button>
     </div>
   );

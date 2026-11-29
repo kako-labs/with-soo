@@ -40,6 +40,10 @@ yarn-error.log*
 *.tsbuildinfo
 next-env.d.ts
 
-# 로컬 DB(PGlite)·올린 사진
+# 로컬 SQLite·기존 PGlite·올린 사진
 /.data
+/.data-backup*/
+*.sqlite
+*.sqlite-shm
+*.sqlite-wal
 !.env.example

@@ -2,6 +2,7 @@
 
 // 담당: Circle·Studio 담당. 여러 화면이 같이 쓰는 컴포넌트 — 이름·props 모양은 바꾸지 말 것.
 // 시안: app.js voteCard() + 'vote' 액션
+import { useState } from "react";
 import { Icon } from "@/components/ui/Icon";
 import { useOverlay } from "@/components/ui/Overlay";
 import { usePreview } from "@/lib/preview-state";
@@ -13,13 +14,20 @@ export function VoteCard() {
   const { toast } = useOverlay();
   const openMembership = useOpenMembership();
 
-  const vote = (id: string) => {
+  const [pending, setPending] = useState(false);
+  const [error, setError] = useState(false);
+  const vote = async (id: string) => {
+    if (pending) return;
     if (!state.circle) {
       openMembership();
       return;
     }
-    void saveVote(id);
-    toast("Your little say is saved.");
+    setError(false);
+    setPending(true);
+    const ok = await saveVote(id);
+    setPending(false);
+    if (ok) toast("Your little say is saved.");
+    else setError(true);
   };
 
   return (
@@ -40,7 +48,7 @@ export function VoteCard() {
           key={o.id}
           className={`vote-option ${state.vote === o.id ? "selected" : ""}`}
           aria-pressed={state.vote === o.id}
-          onClick={() => vote(o.id)}
+          disabled={pending} onClick={() => vote(o.id)}
         >
           {/* eslint-disable-next-line @next/next/no-img-element -- 시안과 같은 <img> */}
           <img src={o.image} alt="" />
@@ -48,9 +56,10 @@ export function VoteCard() {
           <span className="vote-ring"></span>
         </button>
       ))}
+      {error && <p role="alert">Your vote could not be saved. Please try again.</p>}
       <div className="vote-note">
         <Icon name={state.circle ? "check" : "circle"} />
-        {state.vote
+        {pending ? "Saving…" : state.vote
           ? "Your choice is saved"
           : state.circle
             ? "Your Circle, your say"
