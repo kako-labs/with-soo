@@ -35,9 +35,9 @@ function MembershipBody() {
       </div>
       <div className="membership-banner">
         <strong>$3.99 / month</strong>
-        <span>Sample pricing · No payment in this preview</span>
+        <span>Test mode · card 4242 4242 4242 4242, no real charge</span>
       </div>
-      <p className="field-help">Price and allowances are sample values. Activating this preview does not create a real subscription.</p>
+      <p className="field-help">Checkout runs in Stripe test mode for the hackathon: use card 4242 4242 4242 4242, any future date and any CVC. Nothing is charged.</p>
     </>
   );
 }
@@ -65,7 +65,7 @@ function MembershipFooter({ fromSubmit }: { fromSubmit: boolean }) {
     if (fromSubmit) openCompose();
     else {
       closeModal();
-      toast("Circle preview is active. No payment or subscription was created.");
+      toast("Welcome to the Circle.");
     }
   };
 
@@ -77,7 +77,7 @@ function MembershipFooter({ fromSubmit }: { fromSubmit: boolean }) {
       </button>
       <button className="btn btn-primary" disabled={pending} onClick={activate}>
         <Icon name="circle" />
-        {pending ? "Activating…" : state.circle ? "Continue in Circle preview" : "Try Circle in this preview"}
+        {pending ? "Opening checkout…" : state.circle ? "Continue in the Circle" : "Continue to checkout"}
       </button>
     </>
   );

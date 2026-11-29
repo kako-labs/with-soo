@@ -20,7 +20,7 @@ export function DemoBanner() {
   }
   return (
     <div className="demo-banner" role="note">
-      <span>You’re exploring a demo. Everything here disappears in 24 hours.</span>
+      <span>You’re exploring a demo.<span className="demo-banner-more"> Everything here disappears in 24 hours.</span></span>
       <button type="button" className="text-button" onClick={() => void exit()} disabled={leaving}>
         {leaving ? "Leaving…" : "Exit demo"}
       </button>
@@ -46,7 +46,7 @@ export function DemoSwitch({ to, children }: { to: "fan" | "creator"; children: 
 }
 
 /** Sign-out for signed-in (Google) users; demo visitors leave with "Exit demo". */
-export function SignOutButton() {
+export function SignOutButton({ className = "text-button" }: { className?: string } = {}) {
   const { state } = usePreview();
   const [leaving, setLeaving] = useState(false);
   if (state.viewer?.kind !== "real") return null;
@@ -57,8 +57,29 @@ export function SignOutButton() {
     window.location.assign("/login");
   }
   return (
-    <button type="button" className="text-button" onClick={() => void leave()} disabled={leaving}>
+    <button type="button" className={className} onClick={() => void leave()} disabled={leaving}>
       {leaving ? "Signing out…" : "Sign out"}
+    </button>
+  );
+}
+
+/** Top-bar account action: demo visitors leave the demo to sign in; signed-in users can sign out. */
+export function HeaderAccount() {
+  const { state } = usePreview();
+  const [busy, setBusy] = useState(false);
+  if (state.viewer?.kind === "real") {
+    return <SignOutButton className="header-sign-in" />;
+  }
+  async function signIn() {
+    setBusy(true);
+    // The demo cookie would otherwise win over a fresh Google session.
+    if (state.viewer?.kind === "guest") await fetch("/api/demo", { method: "DELETE" }).catch(() => null);
+    // eslint-disable-next-line @next/next/no-location-assign-relative-destination
+    window.location.assign("/login");
+  }
+  return (
+    <button type="button" className="header-sign-in" onClick={() => void signIn()} disabled={busy}>
+      Sign in
     </button>
   );
 }

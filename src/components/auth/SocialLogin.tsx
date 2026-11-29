@@ -46,7 +46,6 @@ export function SocialLogin({ onSignIn, notice: initialNotice }: { onSignIn?: So
         <Link href="/" className="login-brand" aria-label="with soo home">
           <Flower /><span>with <b>soo.</b></span>
         </Link>
-        <Link className="login-back" href="/">Back to home <span aria-hidden="true">↗</span></Link>
       </header>
       <main id="main" className="login-main" tabIndex={-1}>
         <div className="login-photo" aria-hidden="true" />

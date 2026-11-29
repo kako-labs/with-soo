@@ -51,10 +51,13 @@ it("matches own participation by challenge and Korean day, including private pho
     post("one", "fan", "garden", today), post("retry", "fan", "garden", today),
     post("two", "other", "garden", today), post("demo", "sample", "garden", today, true),
     post("last", "other2", "garden", "2026-02-01T14:59:00Z"), post("walk", "other3", "walk", today),
+    post("old", "other4", "garden", "2026-01-24T12:00:00Z"),
   ];
   const result = todayParticipation({ ...state, community }, "garden", now);
   expect(result.own?.id).toBe("today-private");
   expect(result.joined).toBe(2);
+  // The last 7 Korean days, samples included, so a quiet day (or a demo) is not shown as empty.
+  expect(result.thisWeek).toBe(4);
   expect(todayParticipation(state, "walk", now).own).toBeUndefined();
   expect(todayParticipation(state, "garden", now + 86_400_000).own).toBeUndefined();
 });
