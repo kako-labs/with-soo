@@ -55,7 +55,9 @@ export function SocialLogin({ onSignIn }: { onSignIn?: SocialSignIn }) {
           </button>
           <p className="login-account-note">Sign in or create an account with Google.</p>
           <p id="login-notice" className="login-notice" role="status" aria-live="polite">{notice}</p>
-          <Link className="login-explore" href="/">Browse without signing in <span aria-hidden="true">→</span></Link>
+          <form method="post" action="/api/demo">
+            <button type="submit" className="login-explore">Try the demo, no account needed <span aria-hidden="true">→</span></button>
+          </form>
         </section>
       </main>
     </div>

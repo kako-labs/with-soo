@@ -6,11 +6,12 @@ import { useState } from "react";
 import { Icon } from "@/components/ui/Icon";
 import { useOverlay } from "@/components/ui/Overlay";
 import { usePreview } from "@/lib/preview-state";
-import { voteOptions } from "@/lib/mock/circle";
+import { usePollOptions } from "./usePollOptions";
 import { useOpenMembership } from "./useOpenMembership";
 
 export function VoteCard() {
   const { state, vote: saveVote } = usePreview();
+  const voteOptions = usePollOptions();
   const { toast } = useOverlay();
   const openMembership = useOpenMembership();
 

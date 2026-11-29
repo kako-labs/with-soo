@@ -61,6 +61,8 @@ export interface CommunityPost {
   note: string;
   /** 각자 바꾼 점 한마디 (예: "Noodles instead") — Today 콜라주에 표시 */
   twist?: string;
+  /** Photo height / width for the wall layout. */
+  ratio?: number;
   /** 며칠 전에 올렸는지 (예시 값) */
   daysAgo?: number;
   /** SOO가 골라 반응한 결과면 그 한마디 */
@@ -136,6 +138,10 @@ export interface PreviewState {
   circle: boolean;
   likes: string[];
   vote: string;
+  /** The open "what next" poll, or null when none is open. */
+  poll: Poll | null;
+  /** Who is using the app (null before the first load). */
+  viewer: { name: string; kind: "real" | "guest"; role: "fan" | "creator" } | null;
   submissions: Submission[];
   /** SOO 반응. 키는 "local:<내 기록 id>" 또는 가상 팬 기록 id */
   creatorReplies: Record<string, string>;
@@ -190,4 +196,16 @@ export interface StudioChallenge {
   /** 처음부터 있던 도전(mock) — 편집하지 않는다 */
   builtIn?: boolean;
   updatedAt: number;
+}
+
+export interface PollOption {
+  id: string;
+  label: string;
+  image: string;
+}
+
+export interface Poll {
+  id: string;
+  question: string;
+  options: PollOption[];
 }

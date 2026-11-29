@@ -120,11 +120,19 @@ function Room() {
 
   useEffect(() => {
     void refresh();
-    const timer = setInterval(refresh, 20_000);
+    // Poll only while the tab is visible: every poll keeps the database awake (Free plan hours).
+    const timer = setInterval(() => {
+      if (document.visibilityState === "visible") void refresh();
+    }, 20_000);
+    const onVisible = () => {
+      if (document.visibilityState === "visible") void refresh();
+    };
     window.addEventListener("focus", refresh);
+    document.addEventListener("visibilitychange", onVisible);
     return () => {
       clearInterval(timer);
       window.removeEventListener("focus", refresh);
+      document.removeEventListener("visibilitychange", onVisible);
       reads.invalidate();
     };
   }, [reads, refresh]);

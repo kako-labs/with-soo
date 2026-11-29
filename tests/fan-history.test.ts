@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 import type { CommunityPost, PreviewState, Submission } from "@/lib/types";
-import { challenges } from "@/lib/mock/challenges";
+import { challenges } from "../scripts/seed/source/challenges";
 import { recordedMoments, positionRecordedMonth, monthNumber } from "@/components/map/withMySubmissions";
 import { todayParticipation } from "@/components/today/participation";
 import { LatestRead } from "@/lib/latest-read";
@@ -20,7 +20,7 @@ const state: PreviewState = {
     attempt("first", "garden", "2026-01-31T10:00:00Z"),
     attempt("today-private", "garden", "2026-02-01T15:01:00Z"),
   ],
-  circle: false, creatorReplies: { "local:second": "Lovely retry" }, vote: "", likes: [], community: [],
+  circle: false, creatorReplies: { "local:second": "Lovely retry" }, vote: "", poll: null, viewer: null, likes: [], community: [],
 };
 
 it("keeps every saved date and historical challenge across calendar years", () => {

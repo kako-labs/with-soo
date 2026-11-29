@@ -4,7 +4,9 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { usePathname } from "next/navigation";
 import { LatestRead } from "./latest-read";
 import type { PreviewState, Submission } from "@/lib/types";
-import { addAttempt, castVote, joinCircle, leaveCircle, loadState, sendReply, toggleLike } from "@/server/actions";
+import { addAttempt, castVote, joinCircle, leaveCircle, loadState, sendReply, sessionStatus, toggleLike } from "@/server/actions";
+import { completeIdentityCallback, refreshIdentity } from "@/lib/identity-client";
+import { withSessionRetry, type SessionControls } from "@/lib/session-retry";
 
 export const defaultPreviewState = (): PreviewState => ({
   challenges: [],
@@ -12,6 +14,8 @@ export const defaultPreviewState = (): PreviewState => ({
   circle: false,
   likes: [],
   vote: "",
+  poll: null,
+  viewer: null,
   submissions: [],
   creatorReplies: {},
 });
@@ -37,6 +41,23 @@ interface PreviewContextValue {
 
 const PreviewContext = createContext<PreviewContextValue | null>(null);
 
+/** Pages that work without a session (no loading, no redirect). */
+const PUBLIC_PATHS = ["/login"];
+/** Re-read on window focus at most this often (each read wakes the database). */
+const FOCUS_REFRESH_MS = 60_000;
+
+const session: SessionControls = {
+  refresh: refreshIdentity,
+  isSignedIn: async () => (await sessionStatus()).signedIn,
+  // Full reload so no stale signed-in state survives.
+  // eslint-disable-next-line @next/next/no-location-assign-relative-destination
+  signIn: () => window.location.assign("/login"),
+};
+const guarded = <T,>(run: () => Promise<T>) => withSessionRetry(run, session);
+const follow = (result: { redirect: string | null }) => {
+  if (result.redirect) window.location.assign(result.redirect);
+};
+
 export function PreviewStateProvider({ children }: { children: ReactNode }) {
   const [state, setState] = useState<PreviewState>(defaultPreviewState);
   const [hydrated, setHydrated] = useState(false);
@@ -46,18 +67,33 @@ export function PreviewStateProvider({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const pending = useRef(new Set<string>());
 
-  const refresh = useCallback(() => reads.run(loadState, (next) => {
+  const lastRead = useRef(0);
+  const refresh = useCallback(() => reads.run(() => guarded(loadState), (next) => {
+    lastRead.current = Date.now();
     setState(next);
     setHydrated(true);
     setLoadError("");
   }, () => setLoadError("Your latest information could not be loaded.")), [reads]);
 
   useEffect(() => {
-    void refresh();
-    window.addEventListener("focus", refresh);
+    if (PUBLIC_PATHS.includes(pathname)) return;
+    let cancelled = false;
+    void (async () => {
+      // Returning from Google sign-in: store the session, then reload so the server sees it.
+      if (await completeIdentityCallback()) {
+        window.location.replace("/");
+        return;
+      }
+      if (!cancelled) void refresh();
+    })();
+    const onFocus = () => {
+      if (Date.now() - lastRead.current > FOCUS_REFRESH_MS) void refresh();
+    };
+    window.addEventListener("focus", onFocus);
     return () => {
+      cancelled = true;
       reads.invalidate();
-      window.removeEventListener("focus", refresh);
+      window.removeEventListener("focus", onFocus);
     };
   }, [pathname, reads, refresh]);
 
@@ -67,7 +103,7 @@ export function PreviewStateProvider({ children }: { children: ReactNode }) {
     if (pending.current.has(key)) return false;
     pending.current.add(key);
     try {
-      const result = await call();
+      const result = await guarded(call);
       reads.invalidate();
       setState((prev) => apply(prev, result));
       void refresh();
@@ -92,12 +128,20 @@ export function PreviewStateProvider({ children }: { children: ReactNode }) {
   }), [save]);
 
   const vote = useCallback((id: string) => save("vote", () => castVote(id), (prev) => ({ ...prev, vote: id })), [save]);
-  const join = useCallback(() => save("membership", joinCircle, (prev) => ({ ...prev, circle: true })), [save]);
-  const leave = useCallback(() => save("membership", leaveCircle, (prev) => ({ ...prev, circle: false })), [save]);
+  // Joining goes through checkout and leaving through the billing portal; membership
+  // changes only when the payment provider confirms it (webhook), so just follow the redirect.
+  const join = useCallback(() => save("membership", joinCircle, (prev, result) => {
+    follow(result);
+    return prev;
+  }), [save]);
+  const leave = useCallback(() => save("membership", leaveCircle, (prev, result) => {
+    follow(result);
+    return prev;
+  }), [save]);
 
   const addSubmission = useCallback(async (input: NewSubmission) => {
     try {
-      const saved = await addAttempt(input);
+      const saved = await guarded(() => addAttempt(input));
       reads.invalidate();
       setState((prev) => ({ ...prev, submissions: [saved, ...prev.submissions.filter((s) => s.id !== saved.id)] }));
       void refresh();

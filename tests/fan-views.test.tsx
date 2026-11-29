@@ -4,14 +4,14 @@ import { createElement } from "react";
 import { Stamps } from "@/components/story/Stamps";
 import { TodayView } from "@/components/today/TodayView";
 import { TogetherView } from "@/components/together/TogetherView";
-import { challenges } from "@/lib/mock/challenges";
-import { posts } from "@/lib/mock/community";
+import { challenges } from "../scripts/seed/source/challenges";
+import { posts } from "../scripts/seed/source/community";
 import type { PreviewState } from "@/lib/types";
 
 const fixture: PreviewState = {
   challenges: [{ ...challenges.walk, id: "garden", title: "Plant some mint", short: "My herb garden" }, challenges.comfort],
   community: [{ ...posts[0], id: "mint-fan", challenge: "garden", sample: false, name: "Rowan", note: "Mint is growing", title: "My mint plant", createdAt: Date.now(), userId: "another", likes: 7, sooPick: undefined }],
-  circle: false, submissions: [], likes: ["mint-fan"], creatorReplies: {}, vote: "",
+  circle: false, submissions: [], likes: ["mint-fan"], creatorReplies: {}, vote: "", poll: null, viewer: null,
 };
 
 vi.mock("@/lib/preview-state", () => ({ usePreview: () => ({ state: fixture, hydrated: false }) }));

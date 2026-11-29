@@ -2,6 +2,7 @@
 
 // SOO(크리에이터) 관리자 화면 틀 — 팬 앱(AppShell)과 따로. (11/24 사용자: "soo 화면이랑 구독자 화면이 섞여 있다")
 // 11/27: 관리자 화면으로 재설계 — Overview(숫자판) · Inbox(답장할 사진) · Challenges(도전 등록). 휴대폰은 위쪽 탭.
+import { DemoBanner, DemoSwitch } from "./DemoControls";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, type ReactNode } from "react";
@@ -38,6 +39,7 @@ export function StudioShell({ children }: { children: ReactNode }) {
 
   return (
     <div className="studio-app">
+      <DemoBanner />
       <aside className="sidebar" aria-label="Studio navigation">
         <Link className="brand" href="/studio" aria-label="Soo’s studio home">
           <Flower />
@@ -88,9 +90,7 @@ export function StudioShell({ children }: { children: ReactNode }) {
             <Icon name="flower" />
             Seen by Soo. Sent back with care.
           </span>
-          <Link className="studio-switch" href="/">
-            ← Fan app (demo)
-          </Link>
+          <DemoSwitch to="fan">← Fan app (demo)</DemoSwitch>
         </footer>
       </div>
     </div>

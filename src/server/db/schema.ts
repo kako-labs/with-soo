@@ -1,141 +1,250 @@
-// DB 표 정의 (Drizzle, SQLite).
-// 도전·가상 팬 사진·지도 예시 같은 "콘텐츠"는 아직 src/lib/mock 에 코드로 둔다.
-// 여기에는 사람이 만드는 기록(참여·반응·좋아요·투표·구독 여부)만 둔다.
+// Database tables (Drizzle, Postgres on Netlify Database).
+// Design: docs/superpowers/specs/2026-11-29-netlify-infra-design.md §6.
+// Every row written by a demo visitor hangs off a guest user whose sandbox is deleted
+// after 24h; ON DELETE CASCADE removes the rest.
 import { sql } from "drizzle-orm";
-import { index, integer, primaryKey, sqliteTable, text } from "drizzle-orm/sqlite-core";
+import {
+  boolean, check, date, foreignKey, index, integer, jsonb, pgTable, primaryKey, real, text, timestamp, unique,
+} from "drizzle-orm/pg-core";
 
-const timestamp = (name: string) =>
-  integer(name, { mode: "timestamp_ms" }).notNull().default(sql`(cast(unixepoch('subsec') * 1000 as integer))`);
+const createdAt = () => timestamp("created_at", { withTimezone: true }).notNull().defaultNow();
+const updatedAt = () => timestamp("updated_at", { withTimezone: true }).notNull().defaultNow();
 
-export const users = sqliteTable("users", {
+export const sandboxes = pgTable("sandboxes", {
   id: text("id").primaryKey(),
-  name: text("name").notNull(),
-  /** fan | creator */
-  role: text("role").notNull().default("fan"),
-  /** Circle(구독) 중인지. 결제가 붙으면 결제 서비스의 웹훅이 이 값을 바꾼다 */
-  circle: integer("circle", { mode: "boolean" }).notNull().default(false),
-  createdAt: timestamp("created_at"),
+  createdAt: createdAt(),
+  expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
 });
 
-/** 팬이 올린 참여 기록 (사진 한 장) */
-export const attempts = sqliteTable(
+export const users = pgTable(
+  "users",
+  {
+    id: text("id").primaryKey(),
+    /** real: signed in with Identity · persona: sample content · template: demo source · guest: demo visitor */
+    kind: text("kind").$type<"real" | "persona" | "template" | "guest">().notNull(),
+    role: text("role").$type<"fan" | "creator">().notNull().default("fan"),
+    identityId: text("identity_id").unique(),
+    email: text("email"),
+    name: text("name").notNull(),
+    color: text("color").$type<"pink" | "sage" | "lilac" | "olive">().notNull().default("olive"),
+    place: text("place").notNull().default(""),
+    sandboxId: text("sandbox_id").references(() => sandboxes.id, { onDelete: "cascade" }),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    check("users_kind_check", sql`${t.kind} in ('real', 'persona', 'template', 'guest')`),
+    check("users_role_check", sql`${t.role} in ('fan', 'creator')`),
+    check("users_guest_sandbox_check", sql`(${t.kind} = 'guest') = (${t.sandboxId} is not null)`),
+    index("users_sandbox_idx").on(t.sandboxId),
+  ],
+);
+
+export interface Ingredient { name: string; link?: string }
+
+export const challenges = pgTable(
+  "challenges",
+  {
+    id: text("id").primaryKey(),
+    creatorId: text("creator_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+    title: text("title").notNull(),
+    short: text("short").notNull(),
+    categoryLabel: text("category_label").notNull().default("In the kitchen"),
+    cover: text("cover").notNull().default(""),
+    /** Hero photo on Today (starter challenges show Soo); falls back to cover. */
+    image: text("image").notNull().default(""),
+    timeLabel: text("time_label").notNull().default(""),
+    description: text("description").notNull().default(""),
+    tinyLabel: text("tiny_label").notNull().default(""),
+    tinyText: text("tiny_text").notNull().default(""),
+    fullLabel: text("full_label").notNull().default(""),
+    fullText: text("full_text").notNull().default(""),
+    ingredients: jsonb("ingredients").$type<Ingredient[]>().notNull().default([]),
+    steps: jsonb("steps").$type<string[]>().notNull().default([]),
+    status: text("status").$type<"draft" | "scheduled" | "live">().notNull().default("draft"),
+    /** Asia/Seoul calendar date (YYYY-MM-DD) */
+    startsOn: date("starts_on", { mode: "string" }),
+    isStarter: boolean("is_starter").notNull().default(false),
+    position: integer("position").notNull().default(0),
+    /** Deleted challenges stay referenced by past attempts. */
+    deletedAt: timestamp("deleted_at", { withTimezone: true }),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [check("challenges_status_check", sql`${t.status} in ('draft', 'scheduled', 'live')`)],
+);
+
+export const attempts = pgTable(
   "attempts",
   {
     id: text("id").primaryKey(),
-    userId: text("user_id")
-      .notNull()
-      .references(() => users.id, { onDelete: "cascade" }),
-    challengeId: text("challenge_id").notNull(),
+    userId: text("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+    challengeId: text("challenge_id").notNull().references(() => challenges.id),
+    parentId: text("parent_id"),
+    /** Challenge short title at the time of posting. */
     title: text("title").notNull(),
     note: text("note").notNull().default(""),
-    /** private: 나만 | community: 앱에 공개 */
-    visibility: text("visibility").notNull().default("private"),
-    /** 유튜브 리뷰에 소개해도 된다는 동의 */
-    youtube: integer("youtube", { mode: "boolean" }).notNull().default(false),
-    /** SOO에게 보내기 (Circle 회원이 체크한 것, 횟수 제한 없음) */
-    request: integer("request", { mode: "boolean" }).notNull().default(false),
+    /** Optional one-line headline and "what I changed" (sample posts); fans' posts leave them null. */
+    headline: text("headline"),
+    twist: text("twist"),
+    visibility: text("visibility").$type<"private" | "community">().notNull().default("private"),
+    youtubeConsent: boolean("youtube_consent").notNull().default(false),
+    sentToCreator: boolean("sent_to_creator").notNull().default(false),
+    path: text("path").$type<"soo" | "pantry" | "little">().notNull().default("soo"),
+    /** Netlify Blobs key for uploads; null for bundled sample photos. */
+    imageKey: text("image_key"),
     imageUrl: text("image_url").notNull().default(""),
+    /** Height / width of the photo, for the wall layout (null = default). */
+    imageRatio: real("image_ratio"),
     filename: text("filename").notNull().default(""),
-    path: text("path").notNull().default("soo"),
-    /** 같은 도전의 이전 기록 (재도전 연결) */
-    parentId: text("parent_id"),
-    createdAt: timestamp("created_at"),
+    place: text("place").notNull().default(""),
+    /** Sample like count for persona photos, added to real likes. */
+    seedLikeCount: integer("seed_like_count").notNull().default(0),
+    createdAt: createdAt(),
   },
-  (t) => [index("attempts_user_idx").on(t.userId), index("attempts_request_idx").on(t.request)],
+  (t) => [
+    foreignKey({ columns: [t.parentId], foreignColumns: [t.id], name: "attempts_parent_fk" }).onDelete("set null"),
+    check("attempts_visibility_check", sql`${t.visibility} in ('private', 'community')`),
+    check("attempts_path_check", sql`${t.path} in ('soo', 'pantry', 'little')`),
+    index("attempts_user_idx").on(t.userId),
+    index("attempts_challenge_idx").on(t.challengeId),
+    index("attempts_sent_idx").on(t.sentToCreator),
+    index("attempts_image_key_idx").on(t.imageKey),
+  ],
 );
 
-/**
- * SOO의 반응. attempt_id는 attempts.id 이거나, 아직 mock인 가상 팬 기록 id(예: "helen")라서
- * 외래키를 걸지 않는다.
- */
-export const reactions = sqliteTable("reactions", {
-  attemptId: text("attempt_id").primaryKey(),
-  creatorId: text("creator_id")
-    .notNull()
-    .references(() => users.id),
-  text: text("text").notNull(),
-  createdAt: timestamp("created_at"),
-});
+/** SOO notes. One note per creator per attempt. */
+export const reactions = pgTable(
+  "reactions",
+  {
+    id: text("id").primaryKey(),
+    attemptId: text("attempt_id").notNull().references(() => attempts.id, { onDelete: "cascade" }),
+    creatorId: text("creator_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+    text: text("text").notNull(),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [unique("reactions_attempt_creator_unique").on(t.attemptId, t.creatorId)],
+);
 
-/** 좋아요. post_id는 mock 팬 사진 id 또는 attempts.id */
-export const likes = sqliteTable(
+export const likes = pgTable(
   "likes",
   {
-    userId: text("user_id")
-      .notNull()
-      .references(() => users.id, { onDelete: "cascade" }),
-    postId: text("post_id").notNull(),
-    createdAt: timestamp("created_at"),
+    userId: text("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+    attemptId: text("attempt_id").notNull().references(() => attempts.id, { onDelete: "cascade" }),
+    createdAt: createdAt(),
   },
-  (t) => [primaryKey({ columns: [t.userId, t.postId] })],
+  (t) => [primaryKey({ columns: [t.userId, t.attemptId] }), index("likes_attempt_idx").on(t.attemptId)],
 );
 
-/** 다음 도전 투표 (한 사람 한 표, 바꿀 수 있음) */
-export const votes = sqliteTable("votes", {
-  userId: text("user_id")
-    .primaryKey()
-    .references(() => users.id, { onDelete: "cascade" }),
-  optionId: text("option_id").notNull(),
-  updatedAt: timestamp("updated_at"),
-});
+export const polls = pgTable(
+  "polls",
+  {
+    id: text("id").primaryKey(),
+    question: text("question").notNull(),
+    status: text("status").$type<"open" | "closed">().notNull().default("open"),
+    opensAt: timestamp("opens_at", { withTimezone: true }).notNull().defaultNow(),
+    closesAt: timestamp("closes_at", { withTimezone: true }),
+  },
+  (t) => [check("polls_status_check", sql`${t.status} in ('open', 'closed')`)],
+);
 
-/** Circle 라운지 대화 (11/25). Circle 회원만 읽고 쓴다. challenge_id = 채널 id (lounge · 도전 id) */
-export const messages = sqliteTable(
+export const pollOptions = pgTable(
+  "poll_options",
+  {
+    pollId: text("poll_id").notNull().references(() => polls.id, { onDelete: "cascade" }),
+    id: text("id").notNull(),
+    label: text("label").notNull(),
+    image: text("image").notNull().default(""),
+    position: integer("position").notNull().default(0),
+  },
+  (t) => [primaryKey({ columns: [t.pollId, t.id] })],
+);
+
+export const votes = pgTable(
+  "votes",
+  {
+    pollId: text("poll_id").notNull().references(() => polls.id, { onDelete: "cascade" }),
+    userId: text("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+    optionId: text("option_id").notNull(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.pollId, t.userId] }),
+    foreignKey({ columns: [t.pollId, t.optionId], foreignColumns: [pollOptions.pollId, pollOptions.id], name: "votes_option_fk" }).onDelete("cascade"),
+  ],
+);
+
+/** Circle lounge messages. */
+export const messages = pgTable(
   "messages",
   {
     id: text("id").primaryKey(),
-    challengeId: text("challenge_id").notNull(),
-    userId: text("user_id")
-      .notNull()
-      .references(() => users.id, { onDelete: "cascade" }),
+    channel: text("channel").notNull(),
+    userId: text("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
     text: text("text").notNull(),
-    /** 같이 붙인 내 기록 사진 (선택) */
-    imageUrl: text("image_url").notNull().default(""),
-    createdAt: timestamp("created_at"),
+    /** The sender's own attempt whose photo is attached. */
+    attemptId: text("attempt_id").references(() => attempts.id, { onDelete: "set null" }),
+    seedHeartCount: integer("seed_heart_count").notNull().default(0),
+    createdAt: createdAt(),
   },
-  (t) => [index("messages_challenge_idx").on(t.challengeId, t.createdAt)],
+  (t) => [index("messages_channel_idx").on(t.channel, t.createdAt)],
 );
 
-/** 라운지 하트. message_id는 데모 메시지 id일 수 있다. */
-export const messageHearts = sqliteTable(
+export const messageHearts = pgTable(
   "message_hearts",
   {
-    userId: text("user_id")
-      .notNull()
-      .references(() => users.id, { onDelete: "cascade" }),
-    messageId: text("message_id").notNull(),
-    createdAt: timestamp("created_at"),
+    userId: text("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+    messageId: text("message_id").notNull().references(() => messages.id, { onDelete: "cascade" }),
+    createdAt: createdAt(),
   },
   (t) => [primaryKey({ columns: [t.userId, t.messageId] })],
 );
 
-/**
- * SOO가 관리자 화면(/studio/challenges)에서 만든 도전 (11/27).
- * 처음 도전 3개는 아직 src/lib/mock/challenges.ts 에 있고, 여기에는 새로 만든 것만 둔다.
- * status: draft(임시 저장) | scheduled(시작일 예약) | live(공개)
- */
-export const studioChallenges = sqliteTable("studio_challenges", {
+export const plans = pgTable("plans", {
   id: text("id").primaryKey(),
-  title: text("title").notNull(),
-  short: text("short").notNull(),
-  /** 분야 이름 (자유 글, 예: "In the kitchen") */
-  category: text("category").notNull().default("kitchen"),
-  cover: text("cover").notNull().default(""),
-  time: text("time").notNull().default(""),
-  description: text("description").notNull().default(""),
-  tiny: text("tiny").notNull().default(""),
-  full: text("full").notNull().default(""),
-  /** [{ name, link? }] */
-  ingredients: text("ingredients", { mode: "json" }).$type<{ name: string; link?: string }[]>().notNull().default([]),
-  steps: text("steps", { mode: "json" }).$type<string[]>().notNull().default([]),
-  status: text("status").notNull().default("draft"),
-  /** 시작일 (YYYY-MM-DD) */
-  startsOn: text("starts_on").notNull().default(""),
-  createdAt: timestamp("created_at"),
-  updatedAt: timestamp("updated_at"),
+  name: text("name").notNull(),
+  priceCents: integer("price_cents").notNull(),
+  currency: text("currency").notNull(),
+  interval: text("interval").notNull(),
+  stripePriceId: text("stripe_price_id"),
 });
 
-/** 로컬 데모 데이터를 이미 초기화했는지 기록한다. */
-export const demoSeed = sqliteTable("demo_seed", {
-  id: integer("id").primaryKey(),
+export const subscriptions = pgTable(
+  "subscriptions",
+  {
+    id: text("id").primaryKey(),
+    userId: text("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+    planId: text("plan_id").notNull().references(() => plans.id),
+    provider: text("provider").$type<"stripe" | "demo" | "extriver">().notNull(),
+    providerCustomerId: text("provider_customer_id"),
+    providerSubscriptionId: text("provider_subscription_id").unique(),
+    status: text("status").$type<"active" | "trialing" | "past_due" | "canceled" | "incomplete">().notNull(),
+    currentPeriodEnd: timestamp("current_period_end", { withTimezone: true }).notNull(),
+    cancelAtPeriodEnd: boolean("cancel_at_period_end").notNull().default(false),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [
+    check("subscriptions_provider_check", sql`${t.provider} in ('stripe', 'demo', 'extriver')`),
+    check("subscriptions_status_check", sql`${t.status} in ('active', 'trialing', 'past_due', 'canceled', 'incomplete')`),
+    index("subscriptions_user_idx").on(t.userId),
+  ],
+);
+
+/** Processed payment webhook events (idempotency). */
+export const paymentEvents = pgTable("payment_events", {
+  id: text("id").primaryKey(),
+  type: text("type").notNull(),
+  receivedAt: timestamp("received_at", { withTimezone: true }).notNull().defaultNow(),
 });
+
+/** App-level rate limiting counters. */
+export const rateHits = pgTable(
+  "rate_hits",
+  {
+    bucket: text("bucket").notNull(),
+    windowStart: timestamp("window_start", { withTimezone: true }).notNull(),
+    count: integer("count").notNull().default(0),
+  },
+  (t) => [primaryKey({ columns: [t.bucket, t.windowStart] })],
+);

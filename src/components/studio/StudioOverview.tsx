@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import { Icon } from "@/components/ui/Icon";
-import { voteOptions } from "@/lib/mock/circle";
+import { usePollOptions } from "@/components/circle/usePollOptions";
 import { StudioRefresh } from "./StudioRefresh";
 import { buildChallengeFilters } from "./studio-inbox-model";
 import { ageLabel, inboxFocus, useNow, useStudioChallenges, useStudioQueue, useStudioStats } from "./useStudioQueue";
@@ -20,6 +20,7 @@ export function StudioOverview() {
   const { queue, pending: queuePending, error: queueError, refresh: refreshQueue } = useStudioQueue();
   const catalog = useStudioChallenges();
   const statsResource = useStudioStats();
+  const voteOptions = usePollOptions();
   const stats = statsResource.data;
   const [metric, setMetric] = useState<Metric>("photos");
   const now = useNow(catalog.data);

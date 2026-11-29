@@ -40,7 +40,7 @@ yarn-error.log*
 *.tsbuildinfo
 next-env.d.ts
 
-# 로컬 SQLite·기존 PGlite·올린 사진
+# Old local SQLite/PGlite data (no longer used; Netlify Database runs locally via `netlify dev`)
 /.data
 /.data-backup*/
 *.sqlite

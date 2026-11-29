@@ -1,31 +1,94 @@
-// 지금 누구인지. 로그인이 붙기 전까지는 데모 사용자로 동작한다.
-//
-// [인프라 연결 자리] Better Auth + Google 로그인을 붙이면 currentUser()만 세션에서 읽게 바꾼다.
-// 다른 코드는 이 두 함수만 부른다.
+// Who is using the app. Spec §7-1: a valid demo cookie first, then Netlify Identity,
+// then (local development only) DEV_FAKE_IDENTITY. Everything else calls these functions.
+import { randomUUID } from "node:crypto";
+import { and, eq, gt } from "drizzle-orm";
 import { cookies } from "next/headers";
+import { getUser } from "@netlify/identity";
+import { getDb, schema } from "@/server/db";
+import { DEMO_COOKIE, readDemoCookie } from "@/server/session";
 
-export interface SessionUser {
+const { users, sandboxes } = schema;
+
+export interface Viewer {
   id: string;
+  name: string;
   role: "fan" | "creator";
+  kind: "real" | "guest";
+  sandboxId: string | null;
 }
 
-/** 데모 모드: 로그인 없이 팬은 Olivia, Creator preview는 Soo. DEMO_MODE=false 면 끈다 */
-export const demoMode = () => process.env.DEMO_MODE !== "false";
-
-export async function currentUser(): Promise<SessionUser> {
-  if (demoMode()) {
-    // 쿠키로 데모 팬을 바꿀 수 있다 (기본 olivia). 크리에이터 화면은 requireCreator()를 쓴다.
-    const id = (await cookies()).get("withsoo_demo_user")?.value;
-    return { id: id && /^[a-z0-9-]{1,40}$/.test(id) ? id : "olivia", role: "fan" };
+export class NotSignedInError extends Error {
+  constructor() {
+    super("Not signed in");
+    this.name = "NotSignedInError";
   }
-  // TODO(인프라): 세션에서 사용자 읽기. 없으면 로그인 화면으로.
-  throw new Error("Login is not connected yet. Set DEMO_MODE=true or connect auth in src/server/auth.ts");
 }
 
-/** 크리에이터만 할 수 있는 일(반응 보내기, 요청 목록 보기) 앞에서 부른다 */
-export async function requireCreator(): Promise<SessionUser> {
-  if (demoMode()) return { id: "soo", role: "creator" };
-  const user = await currentUser();
-  if (user.role !== "creator") throw new Error("Creator only");
-  return user;
+export class ForbiddenError extends Error {
+  constructor(message = "Creator only") {
+    super(message);
+    this.name = "ForbiddenError";
+  }
+}
+
+type UserRow = typeof users.$inferSelect;
+const toViewer = (u: UserRow): Viewer => ({
+  id: u.id, name: u.name, role: u.role, kind: u.kind === "guest" ? "guest" : "real", sandboxId: u.sandboxId,
+});
+
+async function demoViewer(raw: string | undefined): Promise<Viewer | null> {
+  const session = readDemoCookie(raw);
+  if (!session) return null;
+  const [row] = await getDb()
+    .select({ u: users })
+    .from(users)
+    .innerJoin(sandboxes, eq(sandboxes.id, users.sandboxId))
+    .where(and(
+      eq(users.sandboxId, session.sandboxId),
+      eq(users.role, session.as === "creator" ? "creator" : "fan"),
+      gt(sandboxes.expiresAt, new Date()),
+    ))
+    .limit(1);
+  return row ? toViewer(row.u) : null;
+}
+
+async function upsertReal(identityId: string, email: string | null, name: string, creator: boolean): Promise<Viewer> {
+  const role = creator ? "creator" : "fan";
+  const [row] = await getDb()
+    .insert(users)
+    .values({ id: randomUUID(), kind: "real", role, identityId, email, name })
+    .onConflictDoUpdate({ target: users.identityId, set: { role, email, name } })
+    .returning();
+  return toViewer(row);
+}
+
+const localPart = (email: string | undefined) => (email ? email.split("@")[0] : "Friend");
+
+export async function getViewer(): Promise<Viewer | null> {
+  const jar = await cookies();
+  const demo = await demoViewer(jar.get(DEMO_COOKIE)?.value);
+  if (demo) return demo;
+
+  const identity = await getUser().catch(() => null);
+  if (identity) {
+    const fullName = typeof identity.userMetadata?.full_name === "string" ? identity.userMetadata.full_name : undefined;
+    return upsertReal(identity.id, identity.email ?? null, identity.name || fullName || localPart(identity.email),
+      identity.roles?.includes("creator") ?? false);
+  }
+
+  const fake = process.env.DEV_FAKE_IDENTITY;
+  if (fake && process.env.NODE_ENV !== "production") return upsertReal(`dev:${fake}`, fake, localPart(fake), false);
+  return null;
+}
+
+export async function currentUser(): Promise<Viewer> {
+  const viewer = await getViewer();
+  if (!viewer) throw new NotSignedInError();
+  return viewer;
+}
+
+export async function requireCreator(): Promise<Viewer> {
+  const viewer = await currentUser();
+  if (viewer.role !== "creator") throw new ForbiddenError();
+  return viewer;
 }

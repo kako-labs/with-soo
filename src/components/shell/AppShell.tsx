@@ -8,6 +8,7 @@ import { usePathname } from "next/navigation";
 import { useEffect, type ReactNode } from "react";
 import { Flower, Icon, type IconName } from "@/components/ui/Icon";
 import { PreviewStatus } from "./PreviewStatus";
+import { DemoBanner, DemoSwitch } from "./DemoControls";
 import { usePreview } from "@/lib/preview-state";
 import { useOpenNotifications } from "@/components/global/useOpenNotifications";
 import { ROUTES, routeKeyFromPath, type RouteKey } from "@/components/shell/routes";
@@ -74,6 +75,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         </div>
       </aside>
 
+      <DemoBanner />
       <div className="app-shell">
         <header className="topbar">
           <div className="mobile-brand">
@@ -105,10 +107,8 @@ export function AppShell({ children }: { children: ReactNode }) {
             Made of small, shared moments.
           </span>
           <span>Independent concept · Sample community &amp; notes</span>
-          {/* 데모에서 SOO 화면으로 넘어가는 입구 (실서비스에서는 SOO 계정으로 로그인) */}
-          <Link className="studio-switch" href="/studio">
-            Soo’s studio (demo) →
-          </Link>
+          {/* Demo visitors switch to their demo Soo; real creators get a plain link. */}
+          <DemoSwitch to="creator">Soo’s studio (demo) →</DemoSwitch>
         </footer>
       </div>
 
