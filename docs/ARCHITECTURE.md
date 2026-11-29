@@ -86,7 +86,7 @@ erDiagram
 | Upload forging | An attempt can only reference uploads under the viewer's own key prefix |
 | Demo isolation | Signed cookie (HMAC-SHA256, `DEMO_SESSION_SECRET`); sandbox visibility rule; demo Soo can only answer sample or own-sandbox photos and cannot edit real challenges |
 | Payments | Webhook signature verified; membership only from a paid checkout or subscription event; events applied idempotently and in order (an older event never overwrites a newer state); failed applies are retried by Stripe |
-| Abuse | Per-user and per-IP limits stored in Postgres (`rate_hits`): demo start 5/h/IP, writes 30/min, uploads 20/10 min, checkout 5/10 min; Netlify edge protection in front |
+| Abuse | Per-user and per-IP limits stored in Postgres (`rate_hits`): demo start 20/h/IP, writes 30/min, uploads 20/10 min, checkout 5/10 min; Netlify edge protection in front |
 | Secrets | Only in Netlify environment variables (secret values) and GitHub secrets; none in the repository |
 
 ## Code map

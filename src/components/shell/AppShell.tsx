@@ -8,7 +8,7 @@ import { usePathname } from "next/navigation";
 import { useEffect, type ReactNode } from "react";
 import { Flower, Icon, type IconName } from "@/components/ui/Icon";
 import { PreviewStatus } from "./PreviewStatus";
-import { DemoBanner, DemoSwitch } from "./DemoControls";
+import { DemoBanner, DemoSwitch, SignOutButton } from "./DemoControls";
 import { usePreview } from "@/lib/preview-state";
 import { useOpenNotifications } from "@/components/global/useOpenNotifications";
 import { ROUTES, routeKeyFromPath, type RouteKey } from "@/components/shell/routes";
@@ -109,6 +109,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           <span>Independent concept · Sample community &amp; notes</span>
           {/* Demo visitors switch to their demo Soo; real creators get a plain link. */}
           <DemoSwitch to="creator">Soo’s studio (demo) →</DemoSwitch>
+          <SignOutButton />
         </footer>
       </div>
 

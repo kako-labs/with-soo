@@ -14,6 +14,7 @@ import { DraftRequest } from "@/lib/draft-request";
 import { LatestRead } from "@/lib/latest-read";
 import { PreviewStatus } from "@/components/shell/PreviewStatus";
 import { loadChannel, sendMessage, toggleMessageHeart } from "@/server/actions";
+import { guarded } from "@/lib/session-guard";
 import type { ChatMessage } from "@/lib/types";
 import { useOpenMembership } from "@/components/circle/useOpenMembership";
 
@@ -113,7 +114,7 @@ function Room() {
   const [reads] = useState(() => new LatestRead());
   const myPhoto = state.submissions.find((s) => s.image)?.image ?? "";
 
-  const refresh = useCallback(() => reads.run(() => loadChannel(lounge.id), (messages) => {
+  const refresh = useCallback(() => reads.run(() => guarded(() => loadChannel(lounge.id)), (messages) => {
     setMsgs(messages);
     setLoadError(false);
   }, () => setLoadError(true)), [reads]);
@@ -150,7 +151,7 @@ function Room() {
     setActionError("");
     try {
       const input = sendRequest.identify({ channel: lounge.id, text: body, image: attachment || undefined });
-      const saved = await sendMessage(input);
+      const saved = await guarded(() => sendMessage(input));
       sendRequest.clear();
       reads.invalidate();
       atBottom.current = true;
@@ -171,7 +172,7 @@ function Room() {
     setSavingHeart(id);
     setActionError("");
     try {
-      const hearted = await toggleMessageHeart(id);
+      const hearted = await guarded(() => toggleMessageHeart(id));
       reads.invalidate();
       setMsgs((m) => m?.map((item) => item.id === id ? {
         ...item, hearted, hearts: Math.max(0, (item.hearts ?? 0) + Number(hearted) - Number(!!item.hearted)),

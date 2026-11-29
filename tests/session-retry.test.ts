@@ -35,3 +35,20 @@ test("an ordinary failure of a signed-in user is passed through untouched", asyn
   expect(s.refresh).not.toHaveBeenCalled();
   expect(s.signIn).not.toHaveBeenCalled();
 });
+
+test("an upload answered 401 is retried once after refreshing the session", async () => {
+  const { retryFetchOnce } = await import("../src/lib/session-retry");
+  const refresh = vi.fn(async () => {});
+  const responses = [new Response("", { status: 401 }), new Response("{}", { status: 200 })];
+  const doFetch = vi.fn(async () => responses.shift()!);
+  expect((await retryFetchOnce(doFetch, refresh)).status).toBe(200);
+  expect(refresh).toHaveBeenCalledTimes(1);
+  expect(doFetch).toHaveBeenCalledTimes(2);
+});
+
+test("a second 401 is returned to the caller without a third try", async () => {
+  const { retryFetchOnce } = await import("../src/lib/session-retry");
+  const doFetch = vi.fn(async () => new Response("", { status: 401 }));
+  expect((await retryFetchOnce(doFetch, async () => {})).status).toBe(401);
+  expect(doFetch).toHaveBeenCalledTimes(2);
+});

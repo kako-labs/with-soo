@@ -20,6 +20,8 @@ export interface PaymentProvider {
   createCheckout(user: Viewer, planId: string): Promise<string>;
   /** Billing portal URL where the user manages or cancels their subscription. */
   createPortal(userId: string): Promise<string>;
+  /** Cancels a subscription immediately (used when a demo sandbox that paid in test mode expires). */
+  cancelSubscription(subscriptionId: string): Promise<void>;
   /** Verifies and normalizes a webhook; null for events we do not use. Throws on a bad signature. */
   parseWebhook(rawBody: string, signature: string | null): Promise<PaymentEvent | null>;
 }

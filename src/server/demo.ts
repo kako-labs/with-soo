@@ -2,9 +2,10 @@
 // in a fresh sandbox, seeded with a copy of the template user's history. Everything is
 // removed when the sandbox expires (ON DELETE CASCADE + Blobs prefix delete).
 import { randomUUID } from "node:crypto";
-import { asc, eq, inArray, lt } from "drizzle-orm";
+import { and, asc, eq, inArray, isNotNull, lt } from "drizzle-orm";
 import { getDb, schema } from "@/server/db";
 import { deleteImagesByPrefix } from "@/server/storage";
+import { getPaymentProvider } from "@/server/payments/stripe";
 import { pruneRateHits } from "@/server/rate-limit";
 import { DEMO_TTL_MS } from "@/server/session";
 
@@ -67,11 +68,27 @@ export async function startDemo(): Promise<DemoSandbox> {
   }
 }
 
+/** A demo visitor may have rejoined Circle through Stripe test checkout; stop those renewals. */
+async function cancelPaidSubscriptions(sandboxId: string): Promise<void> {
+  const paid = await getDb().select({ ref: subscriptions.providerSubscriptionId }).from(subscriptions)
+    .innerJoin(users, eq(users.id, subscriptions.userId))
+    .where(and(eq(users.sandboxId, sandboxId), eq(subscriptions.provider, "stripe"), isNotNull(subscriptions.providerSubscriptionId)));
+  if (!paid.length) return;
+  let provider;
+  try {
+    provider = getPaymentProvider();
+  } catch {
+    return; // payments not configured (local development)
+  }
+  for (const { ref } of paid) await provider.cancelSubscription(ref!).catch(() => {});
+}
+
 /** Deletes expired sandboxes (photos first, then rows) and old rate-limit counters. */
 export async function cleanupExpiredSandboxes(limit = 50): Promise<number> {
   const db = getDb();
   const expired = await db.select({ id: sandboxes.id }).from(sandboxes).where(lt(sandboxes.expiresAt, new Date())).limit(limit);
   for (const { id } of expired) {
+    await cancelPaidSubscriptions(id);
     await deleteImagesByPrefix(`sandbox/${id}/`);
     await db.delete(sandboxes).where(eq(sandboxes.id, id));
   }

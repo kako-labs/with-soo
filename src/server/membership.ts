@@ -42,6 +42,9 @@ async function applyToSubscription(event: PaymentEvent): Promise<void> {
   const [current] = await db.select().from(subscriptions).where(eq(subscriptions.providerSubscriptionId, event.subscriptionId));
   if (!current) {
     if (!event.userId) return;
+    // A user always exists before checkout, so a missing one was deleted (an expired demo sandbox):
+    // acknowledge the event instead of failing it forever.
+    if (!(await db.select({ id: schema.users.id }).from(schema.users).where(eq(schema.users.id, event.userId))).length) return;
     // checkout.session.completed has no period yet: assume one month until the subscription event refines it.
     const periodEnd = event.currentPeriodEnd ?? new Date(event.createdAt.getTime() + 31 * 86_400_000);
     await db.insert(subscriptions).values({

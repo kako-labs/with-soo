@@ -1,7 +1,7 @@
 "use client";
 
 // Browser side of Netlify Identity: Google sign-in, the OAuth return, and token refresh.
-import { handleAuthCallback, oauthLogin, refreshSession } from "@netlify/identity";
+import { handleAuthCallback, hydrateSession, logout, oauthLogin, refreshSession } from "@netlify/identity";
 
 export function signInWithGoogle(): void {
   oauthLogin("google");
@@ -16,4 +16,13 @@ export async function completeIdentityCallback(): Promise<boolean> {
 
 export async function refreshIdentity(): Promise<void> {
   await refreshSession().catch(() => null);
+}
+
+/** Restores the browser session from the auth cookies and schedules automatic token refresh. */
+export async function startIdentitySession(): Promise<void> {
+  await hydrateSession().catch(() => null);
+}
+
+export async function signOut(): Promise<void> {
+  await logout().catch(() => null);
 }

@@ -51,6 +51,10 @@ export class StripeProvider implements PaymentProvider {
     return portal.url;
   }
 
+  async cancelSubscription(subscriptionId: string): Promise<void> {
+    await this.stripe.subscriptions.cancel(subscriptionId);
+  }
+
   async parseWebhook(rawBody: string, signature: string | null): Promise<PaymentEvent | null> {
     const secret = process.env.STRIPE_WEBHOOK_SECRET;
     if (!secret || !signature) throw new Error("Missing webhook signature");
