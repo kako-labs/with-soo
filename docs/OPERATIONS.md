@@ -27,7 +27,7 @@ There are no per-PR preview deploys: Netlify builds private organization reposit
 
 | Signal | Setup |
 |---|---|
-| Uptime | `GET /api/health` returns `{ ok, version, time }` without touching the database, so polling never wakes it. A Sentry uptime monitor (live since 2026-12-01) calls it every 5 minutes with a 5-second timeout and expects a 2xx response. After 3 failures in a row (15 minutes down) it opens an issue in `with-soo` (environment `production`), and the alert **Email on every new issue** sends an email |
+| Uptime | `GET /api/health` returns `{ ok, version, time }` without touching the database, so polling never wakes it. A Sentry uptime monitor (live since 2026-12-01) calls it every 5 minutes and expects a 2xx response within 10 seconds (checks usually wake a cold function, which takes about 3 seconds). After 3 failures in a row (15 minutes down) it opens an issue in `with-soo` (environment `production`), and the alert **Email on every new issue** sends an email |
 | Deep health | `GET /api/health?deep=1` with header `x-health-token` checks the database and Blobs (`503` with `failed: [...]` when one is down). Run it after every deploy, not on a timer: it wakes the database |
 | Errors | Sentry project `with-soo` (organization `dayink`) for server and browser errors (`instrumentation.ts`, `instrumentation-client.ts`), live since 2026-12-01. `SENTRY_DSN` / `NEXT_PUBLIC_SENTRY_DSN` are set for the production context only. 10% of requests are traced. The alert **Email on every new issue** sends an email for each new issue. Browser stack traces stay minified until source maps are uploaded. Signed-out visits are not logged as errors |
 | Logs | Netlify function logs, kept 24 h on the Free plan |
