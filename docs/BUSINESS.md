@@ -70,7 +70,7 @@ So the fixed cost of running the service with an always-on database and a paid p
 **Creator time.** This is the cost that matters most, and the design limits it:
 
 - Soo answers only what she wants to answer. There is no reply quota to fall behind on.
-- The studio Inbox shows one photo at a time as a card stack, with the note box next to it. Sending a note brings up the next photo, and swiping one away skips it.
+- The studio Inbox shows one photo at a time as a card stack, with the note box next to it and a switch to the fan's previous try. Sending a note brings up the next photo, and swiping one away skips it.
 - Challenges reuse what she already did that day. Publishing one is a form in the studio, not a shoot.
 
 We have not measured minutes per note. For planning only: if a note took 3 minutes, 100 notes a month would be 5 hours of Soo's time.

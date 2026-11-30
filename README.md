@@ -30,7 +30,7 @@ The demo is a private sandbox that lasts 24 hours. It starts with a sample fan's
 5. **Soo's Circle.** The membership page and the photos you sent to Soo. **Leave Circle** and join again to see the Stripe checkout (test mode: card `4242 4242 4242 4242`, any future date, any CVC; no real charge). The **lounge** is the members-only chat, with Soo's question pinned at the top.
 6. **Soo's studio (demo)**, at the bottom of the fan app. Switch to Soo's side of the same sandbox:
    - **Overview:** revenue, members and weekly photos. In the demo these are sample numbers, marked **Sample**.
-   - **Inbox:** the photos fans sent, as a card stack. Write a note, send it, and the next card comes up.
+   - **Inbox:** the photos fans sent, as a card stack. Flip to the fan's previous try, write a note, send it, and the next card comes up.
    - **Challenges:** create, schedule or publish a challenge, with a preview of the fan's card.
 7. Switch back to the fan app and find Soo's note on your map.
 
@@ -45,7 +45,7 @@ Operations, in short:
 - **Scaling.** Stateless functions that scale with traffic and a CDN for static files. Load test: 50 virtual users for 2 minutes reached 71 requests per second, with p95 484 ms and no function errors.
 - **CI/CD.** Every pull request runs type checks, lint, 134 tests (each on an in-memory Postgres with all migrations) and a build. A merge to `main` deploys to production and runs a smoke test.
 - **Monitoring.** A health endpoint that never wakes the database, a deep health check after every deploy, function logs and usage alerts. External uptime alerts and Sentry are being switched on; [Operations](docs/OPERATIONS.md#monitoring) marks each as pending until it is live.
-- **Resilience.** Rate limits, idempotent writes and webhooks, instant rollback, additive-only migrations and daily backups.
+- **Resilience.** Rate limits, idempotent writes and webhooks, instant rollback, additive-only migrations and scheduled database backups.
 
 Details: [Architecture](docs/ARCHITECTURE.md) · [Operations](docs/OPERATIONS.md).
 
