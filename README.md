@@ -38,13 +38,13 @@ Google sign-in works on the live site only. A signed-in account is a real user: 
 
 ## How it is built
 
-Next.js 16 (App Router) and React 19 in TypeScript, on Netlify: CDN, serverless functions, Netlify Database (Postgres, via Drizzle ORM), Netlify Blobs for photos, and Netlify Identity for Google sign-in. Payments go through Stripe in test mode behind a provider interface, so a different payment provider can replace it after the hackathon. Sentry error tracking is built in and switches on once its key is set.
+Next.js 16 (App Router) and React 19 in TypeScript, on Netlify: CDN, serverless functions, Netlify Database (Postgres, via Drizzle ORM), Netlify Blobs for photos, and Netlify Identity for Google sign-in. Payments go through Stripe in test mode behind a provider interface, so a different payment provider can replace it after the hackathon. Sentry tracks server and browser errors.
 
 Operations, in short:
 
 - **Scaling.** Stateless functions that scale with traffic and a CDN for static files. Load test: 50 virtual users for 2 minutes reached 71 requests per second, with p95 484 ms and no function errors.
 - **CI/CD.** Every pull request runs type checks, lint, 134 tests (each on an in-memory Postgres with all migrations) and a build. A merge to `main` deploys to production and runs a smoke test.
-- **Monitoring.** A health endpoint that never wakes the database, a deep health check after every deploy, function logs and usage alerts. External uptime alerts and Sentry are being switched on; [Operations](docs/OPERATIONS.md#monitoring) marks each as pending until it is live.
+- **Monitoring.** A health endpoint that never wakes the database, a deep health check after every deploy, function logs, usage alerts, and Sentry error tracking that emails on every new issue. An uptime monitor is being switched on; [Operations](docs/OPERATIONS.md#monitoring) marks it pending until it is live.
 - **Resilience.** Rate limits, idempotent writes and webhooks, instant rollback, additive-only migrations and scheduled database backups.
 
 Details: [Architecture](docs/ARCHITECTURE.md) · [Operations](docs/OPERATIONS.md).

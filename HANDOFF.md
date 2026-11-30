@@ -59,8 +59,8 @@ netlify database migrations apply     # 다른 터미널에서, 처음 한 번�
 
 - [x] Stripe 테스트 결제와 Google 로그인 운영 확인 (11/30 완료)
 - [ ] 전경연:
-  - Sentry DSN 등록(`SENTRY_DSN`, `NEXT_PUBLIC_SENTRY_DSN`). 등록 후 운영 배포가 한 번 필요합니다.
-  - 업타임 감시 등록: `/api/health`를 5분마다 확인하고 두 사람에게 메일을 보내도록.
+  - ~~Sentry DSN 등록~~ (12/1 완료: 프로젝트 `dayink/with-soo`, 새 이슈마다 메일)
+  - 업타임 감시 등록: Sentry 화면에서 업타임 모니터를 만들어 `/api/health`를 5분마다 확인하고, 실패하면 메일이 오도록.
   - Stripe 공개 상호명과 adaptive pricing 설정
   - 송호현 님 Netlify 팀 초대
 - [ ] GitHub Actions 한도가 풀리면(12/1~2) CI를 다시 실행
