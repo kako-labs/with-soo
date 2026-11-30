@@ -51,17 +51,31 @@ Details: [Architecture](docs/ARCHITECTURE.md) · [Operations](docs/OPERATIONS.md
 
 ## Run it locally
 
-Requirements: Node.js 24 and the Netlify CLI. The project uses the hosted Netlify services, so you also need access to the Netlify project `with-soo`.
+No Netlify account and no keys are needed. `netlify dev` runs the app with a local Postgres and local photo storage.
+
+Requirements: Node.js 24 and the Netlify CLI.
 
 ```bash
+git clone https://github.com/kako-labs/with-soo.git
+cd with-soo
 npm i -g netlify-cli
 npm ci
-netlify link                          # once; choose the project with-soo
-netlify dev                           # http://localhost:8888 (Next.js + a local Postgres)
-netlify database migrations apply     # in a second terminal: first run, and whenever migrations are added
+netlify dev                           # http://localhost:8888
 ```
 
-- Locally, use **Try the demo**. Google sign-in does not work locally. To act as a signed-in user, set `DEV_FAKE_IDENTITY=you@example.com` in `.env`.
+The first time, and whenever migrations are added, run this in a second terminal while `netlify dev` is running. It creates the tables and the sample community:
+
+```bash
+netlify database migrations apply
+```
+
+Then open <http://localhost:8888> and press **Try the demo**. The whole tour above works locally, except for two things that need accounts:
+
+- **Google sign-in.** To act as a signed-in user instead, put `DEV_FAKE_IDENTITY=you@example.com` in `.env`.
+- **Stripe checkout.** The demo already starts as a Circle member, so members' features work without it. To try checkout, put your own Stripe test-mode `STRIPE_SECRET_KEY` and `STRIPE_PRICE_CIRCLE` in `.env` (see `.env.example`).
+
+For the team: `netlify link` (choose `with-soo`) loads the project's test keys into `netlify dev`.
+
 - Checks:
 
   ```bash
