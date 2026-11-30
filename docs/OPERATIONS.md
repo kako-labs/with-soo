@@ -27,9 +27,9 @@ There are no per-PR preview deploys: Netlify builds private organization reposit
 
 | Signal | Setup |
 |---|---|
-| Uptime | `GET /api/health` returns `{ ok, version, time }` without touching the database, so polling never wakes it. **(pending)** external uptime monitor polling every 5 minutes and emailing both team members |
+| Uptime | `GET /api/health` returns `{ ok, version, time }` without touching the database, so polling never wakes it. **(pending)** a Sentry uptime monitor polling it every 5 minutes; a failure opens a Sentry issue, which sends an email |
 | Deep health | `GET /api/health?deep=1` with header `x-health-token` checks the database and Blobs (`503` with `failed: [...]` when one is down). Run it after every deploy, not on a timer: it wakes the database |
-| Errors | Sentry for server and browser errors (`instrumentation.ts`, `instrumentation-client.ts`), switched on by `SENTRY_DSN` / `NEXT_PUBLIC_SENTRY_DSN` **(pending: DSN)**. Signed-out visits are not logged as errors |
+| Errors | Sentry project `with-soo` (organization `dayink`) for server and browser errors (`instrumentation.ts`, `instrumentation-client.ts`), live since 2026-12-01. `SENTRY_DSN` / `NEXT_PUBLIC_SENTRY_DSN` are set for the production context only. 10% of requests are traced. The alert **Email on every new issue** sends an email for each new issue. Browser stack traces stay minified until source maps are uploaded. Signed-out visits are not logged as errors |
 | Logs | Netlify function logs, kept 24 h on the Free plan |
 | Usage | Netlify credit usage emails (50/75/90/100 %), the Usage & billing page, and database compute on the Database page, checked daily |
 
@@ -39,7 +39,7 @@ Dashboard links are for the project `with-soo` in the team `jeongyeongyeon` (pat
 
 | Question | Where, and what good looks like |
 |---|---|
-| Is the site up? | `curl https://with-soo.netlify.app/api/health` → `200 {"ok":true,...}` · uptime monitor **(pending)** |
+| Is the site up? | `curl https://with-soo.netlify.app/api/health` → `200 {"ok":true,...}` · Sentry uptime monitor **(pending)** |
 | Which version is live? | [Deploys](https://app.netlify.com/projects/with-soo/deploys) shows the latest `main` commit as **Live**. (`version` in `/api/health` reads `COMMIT_REF`, which CLI deploys do not set, so it shows `dev` for now) |
 | Are the database and photo store reachable? | `curl -H "x-health-token: $HEALTH_TOKEN" "https://with-soo.netlify.app/api/health?deep=1"` → `checks.database` and `checks.blobs` are `ok` |
 | Does the main flow work end to end? | `npm run smoke` (or `node scripts/smoke.mjs https://with-soo.netlify.app`) → every step `ok`: health, Identity, demo start, fan app, photo wall, studio, leave demo. It starts a demo, so it wakes the database |
@@ -52,7 +52,7 @@ Dashboard links are for the project `with-soo` in the team `jeongyeongyeon` (pat
 | Settings | [Keys and secrets](https://app.netlify.com/projects/with-soo/manage/keys) · [Notifications](https://app.netlify.com/projects/with-soo/manage/notifications) (deploy emails) · [Network](https://app.netlify.com/projects/with-soo/manage/network) (edge protection) |
 | Are payments arriving? | Stripe Dashboard (test mode) → Workbench → Webhooks → the destination for `https://with-soo.netlify.app/api/webhooks/stripe` → event deliveries are `200`. Failed deliveries are retried by Stripe, and resending one is safe (events apply once) |
 | Did CI pass? | GitHub → Actions → **CI**: `checks` on pull requests, `deploy` on `main`. While Actions minutes are used up, the output of `npm run release` stands in for it |
-| Exceptions with stack traces | Sentry issues **(pending)**. To switch it on: add `SENTRY_DSN` and `NEXT_PUBLIC_SENTRY_DSN` in Keys and secrets, then deploy once (the browser DSN is built into the bundle) |
+| Exceptions with stack traces | [Sentry issues](https://dayink.sentry.io/issues/?project=4512521351528448) for `with-soo`: title, stack trace, route and environment (`production` on the live site). From a terminal: `sentry issue list dayink/with-soo`. Previews and local runs send nothing unless the DSN is set there. Changing the browser DSN needs a deploy, because it is built into the bundle |
 
 ### Routine
 
@@ -77,7 +77,7 @@ Dashboard links are for the project `with-soo` in the team `jeongyeongyeon` (pat
 - **Backups.** Netlify Database keeps on-schedule backups (3 days on the Free plan) plus a backup of the last published deploy. Restoring overwrites data, so it is the last resort after a rollback and a corrective migration.
 - **Updates.** Dependabot opens grouped minor/patch PRs weekly; each runs the full CI before merge. Security patches are merged first.
 - **Secrets.** `DEMO_SESSION_SECRET`, `CRON_SECRET`, `HEALTH_TOKEN`, `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET` are Netlify secret environment variables (`HEALTH_TOKEN` and `NETLIFY_AUTH_TOKEN` also as GitHub secrets). Rotating one = set the new value, redeploy.
-- **On call.** Two team members (product/UI and infrastructure). Uptime and Sentry alerts go to both once those are live; the infrastructure owner handles deploys, rollbacks and Stripe.
+- **On call.** Two team members (product/UI and infrastructure). Sentry emails go to the Sentry account owner (the infrastructure owner; the free plan has one user), who forwards them to the other member; the infrastructure owner handles deploys, rollbacks and Stripe.
 
 ## Limits to watch
 
