@@ -1,57 +1,107 @@
 # with soo
 
-LOVE SOO 팬이 SOO가 한 일을 같이 해 보고, 사진을 올리고, SOO의 note를 받는 웹앱입니다.
-Extriver Hack the Audience 2026 출품작. Netlify에서 운영합니다.
+**Try the little thing Soo did today. Share one photo of your version. Get a note back from Soo.**
 
-- 설계·조사 문서: [kako-labs/extriver-hackathon](https://github.com/kako-labs/extriver-hackathon)
-- 운영 주소: <https://with-soo.netlify.app>
-- 구조: [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) · 운영(DevOps)·모니터링: [`docs/OPERATIONS.md`](docs/OPERATIONS.md) · 인계: [`HANDOFF.md`](HANDOFF.md) · 배포 기록: [`docs/CHANGELOG.md`](docs/CHANGELOG.md)
-- 인프라 설계: [`docs/superpowers/specs/2026-11-29-netlify-infra-design.md`](docs/superpowers/specs/2026-11-29-netlify-infra-design.md)
+with soo is a web app for the audience of [LOVE SOO](https://www.youtube.com/@lovesoostrong), a Korean creator in the US who shares cooking, eating, working out and starting again at 50. Fans join small, everyday challenges taken from Soo's own day: a comfort bowl, a slow walk, a note to yourself. Each fan shares their own version on a shared photo wall, and their attempts build up on a personal map. Circle members ($3.99/month, test price) can send their photos straight to Soo, who answers the ones that speak to her, and they can talk in a members-only lounge. Soo runs it all from her own studio: an overview of her members and revenue, an inbox of photos to answer, and a challenge editor.
 
-## 로컬 실행
+Entry for **Extriver Hack the Audience 2026**. Creator: **LOVE SOO**. Built from scratch during the hackathon (first commit 2026-11-23).
 
-Node.js 24와 Netlify CLI가 필요합니다.
+**Live:** <https://with-soo.netlify.app>. Press **Try the demo, no account needed**, or sign in with Google.
+
+| Read | What it covers |
+|---|---|
+| [Audience research](docs/AUDIENCE.md) | What Soo makes and says, what her fans write, and how each finding shaped the product |
+| [Business model](docs/BUSINESS.md) | Who pays and why, pricing, unit economics, costs, growth loop, competitors, risks |
+| [Architecture](docs/ARCHITECTURE.md) | System, data model, demo sandboxes, photo privacy, security |
+| [Operations (DevOps)](docs/OPERATIONS.md) | Scaling, CI/CD, monitoring, resilience, maintenance, limits |
+| [Demo video script](docs/DEMO_VIDEO.md) | The 3-minute walkthrough, shot by shot |
+| [Changelog](docs/CHANGELOG.md) | Production deploys |
+
+한국어 안내: [README.ko.md](README.ko.md) · 인계 메모: [HANDOFF.md](HANDOFF.md)
+
+## A five-minute tour
+
+The demo is a private sandbox that lasts 24 hours. It starts with a sample fan's history (four photos, one note from Soo, one lounge message) and Circle membership. Nothing you do there is visible to real users, and real users' activity is not visible to you.
+
+1. **Today with Soo.** Today's challenge, with photos from other fans who tried it. **How to make it** shows the steps and a prep list (some items link to a shop). The starter challenges offer two ways in: a small version, or Soo's way.
+2. **Share my photo.** Take a photo or choose one, write a line about how it went, and choose who can see it: **Just me** or **Share with our table**. Letting Soo feature it in a YouTube review is a separate, optional checkbox. As a Circle member you can also send it to Soo.
+3. **Our little moments.** The shared photo wall. Filter it by challenge and like other fans' photos.
+4. **My story.** Your attempts on a personal map. Each try is a photo on the map, retries of the same challenge are linked, and Soo's notes appear on it.
+5. **Soo's Circle.** The membership page and the photos you sent to Soo. **Leave Circle** and join again to see the Stripe checkout (test mode: card `4242 4242 4242 4242`, any future date, any CVC; no real charge). The **lounge** is the members-only chat, with Soo's question pinned at the top.
+6. **Soo's studio (demo)**, at the bottom of the fan app. Switch to Soo's side of the same sandbox:
+   - **Overview:** revenue, members and weekly photos. In the demo these are sample numbers, marked **Sample**.
+   - **Inbox:** the photos fans sent, as a card stack. Flip to the fan's previous try, write a note, send it, and the next card comes up.
+   - **Challenges:** create, schedule or publish a challenge, with a preview of the fan's card.
+7. Switch back to the fan app and find Soo's note on your map.
+
+Google sign-in works on the live site only. A signed-in account is a real user: it sees real users' photos and the sample community, never demo visitors.
+
+## How it is built
+
+Next.js 16 (App Router) and React 19 in TypeScript, on Netlify: CDN, serverless functions, Netlify Database (Postgres, via Drizzle ORM), Netlify Blobs for photos, and Netlify Identity for Google sign-in. Payments go through Stripe in test mode behind a provider interface, so a different payment provider can replace it after the hackathon. Sentry error tracking is built in and switches on once its key is set.
+
+Operations, in short:
+
+- **Scaling.** Stateless functions that scale with traffic and a CDN for static files. Load test: 50 virtual users for 2 minutes reached 71 requests per second, with p95 484 ms and no function errors.
+- **CI/CD.** Every pull request runs type checks, lint, 134 tests (each on an in-memory Postgres with all migrations) and a build. A merge to `main` deploys to production and runs a smoke test.
+- **Monitoring.** A health endpoint that never wakes the database, a deep health check after every deploy, function logs and usage alerts. External uptime alerts and Sentry are being switched on; [Operations](docs/OPERATIONS.md#monitoring) marks each as pending until it is live.
+- **Resilience.** Rate limits, idempotent writes and webhooks, instant rollback, additive-only migrations and scheduled database backups.
+
+Details: [Architecture](docs/ARCHITECTURE.md) · [Operations](docs/OPERATIONS.md).
+
+## Run it locally
+
+No Netlify account and no keys are needed. `netlify dev` runs the app with a local Postgres and local photo storage.
+
+Requirements: Node.js 24 and the Netlify CLI.
 
 ```bash
+git clone https://github.com/kako-labs/with-soo.git
+cd with-soo
 npm i -g netlify-cli
 npm ci
-netlify link                          # 처음 한 번 (프로젝트: with-soo)
-netlify dev                           # http://localhost:8888 (Next + 로컬 Postgres)
-netlify database migrations apply     # 다른 터미널에서, 처음과 마이그레이션이 추가될 때
+netlify dev                           # http://localhost:8888
 ```
 
-- 로그인 화면의 **Try the demo**를 누르면 방문자 전용 데모(가상 팬 Olivia의 기록 복사본)로 들어갑니다. 화면 아래 **Soo's studio (demo)**로 SOO 관리자 화면도 볼 수 있습니다.
-- Google 로그인(Netlify Identity)은 로컬에서 동작하지 않습니다(미리보기 배포도 없음). 운영 주소에서 확인하세요. 로컬에서 로그인한 사용자처럼 보려면 `.env`에 `DEV_FAKE_IDENTITY=you@example.com`.
+The first time, and whenever migrations are added, run this in a second terminal while `netlify dev` is running. It creates the tables and the sample community:
 
 ```bash
-npm test          # Vitest (테스트마다 메모리 Postgres를 띄움)
-npm run release   # main에서: 검사 → 운영 배포 → 스모크 테스트 (Actions가 멈췄을 때)
-npx tsc --noEmit  # 타입 검사 (처음엔 `npx next typegen` 먼저)
-npm run lint
-npm run build
+netlify database migrations apply
 ```
 
-## 데이터
+Then open <http://localhost:8888> and press **Try the demo**. The whole tour above works locally, except for two things that need accounts:
 
-| 무엇 | 어디에 |
+- **Google sign-in.** To act as a signed-in user instead, put `DEV_FAKE_IDENTITY=you@example.com` in `.env`.
+- **Stripe checkout.** The demo already starts as a Circle member, so members' features work without it. To try checkout, put your own Stripe test-mode `STRIPE_SECRET_KEY` and `STRIPE_PRICE_CIRCLE` in `.env` (see `.env.example`).
+
+For the team: `netlify link` (choose `with-soo`) loads the project's test keys into `netlify dev`.
+
+- Checks:
+
+  ```bash
+  npx next typegen && npx tsc --noEmit
+  npm run lint
+  npm test          # Vitest; each test file starts its own in-memory Postgres
+  npm run build
+  ```
+
+- Schema changes: edit `src/server/db/schema.ts`, run `npm run db:generate`, and commit the generated folder under `netlify/database/migrations/`. Migrations that are already deployed must never be edited or deleted.
+
+## Code map
+
+| Path | Responsibility |
 |---|---|
-| DB | Netlify Database (Postgres) + Drizzle. 스키마 `src/server/db/schema.ts`, 마이그레이션 `netlify/database/migrations/` (배포 때 자동 적용, 적용된 파일은 수정·삭제 금지) |
-| 예시 콘텐츠 | 시드 마이그레이션 `*_seed_examples` (생성 스크립트 `scripts/seed/`) |
-| 사진 | Netlify Blobs (`UPLOADS_STORE`), `/api/uploads/<key>`로 권한 확인 후 제공 |
-| 로그인 | Netlify Identity(Google) + 방문자별 데모 세션(24시간) |
+| `src/app/` | Pages (fan app, lounge, studio, login) and API routes (`/api/uploads`, `/api/demo`, `/api/webhooks/stripe`, `/api/health`, `/api/cron/cleanup`) |
+| `src/components/` | Screens: Today, challenge, compose, Together wall, My story map, Circle, lounge, studio |
+| `src/server/` | Server functions, queries and writes (all filtered by the visibility rule), auth, demo sandboxes, photo storage and access, payments |
+| `netlify/` | Database migrations and the daily cleanup function |
+| `scripts/` | Sample-content generator, smoke test, release script, load test |
 
-스키마를 바꿀 때: `schema.ts` 수정 → `npm run db:generate` → 생성된 폴더 커밋.
+## Credits and content use
 
-## 구조
-
-| 위치 | 역할 |
-|---|---|
-| `src/app/` | 페이지, `/api/uploads`, `/api/demo` |
-| `src/components/` | 팬·라운지·관리자 화면 |
-| `src/lib/` | 화면 상태(`preview-state.tsx`), 타입, 도전 날짜 규칙, Identity 클라이언트 |
-| `src/server/actions.ts` | 화면이 부르는 서버 함수 (사용자 확인 후 `reads.ts`/`writes.ts`로) |
-| `src/server/auth.ts`, `session.ts` | 누가 쓰는지 (데모 쿠키 → Identity) |
-| `src/server/db/` | 스키마, 연결, 가시성 규칙(`visibility.ts`) |
-| `src/server/demo.ts`, `storage.ts`, `images.ts` | 데모 샌드박스, Blobs 저장, 사진 접근 권한 |
-| `netlify/` | DB 마이그레이션 |
-| `reference/prototype-dist/` | 원본 HTML 시안 (참고용) |
+- **Photos of Soo:** thumbnails from LOVE SOO's official YouTube videos (`pIykyhR2Jgs`, `uSPjNhQhY2w`, `oc43LS9lqLE`), used in this hackathon entry as permitted by the organizers. This is why the repository is private.
+- **Sample community:** the fans, their words and the lounge conversation are fictional and marked **Sample** in the app. Their 112 photos are from [Pexels](https://www.pexels.com/license/).
+- **Food and scene photos:** [Unsplash](https://unsplash.com/license).
+- **Fonts:** DM Sans and DM Serif Display ([SIL Open Font License](https://openfontlicense.org/)).
+- **Shop links** in prep lists are placeholder searches tagged `utm_source=withsoo`. There is no affiliate agreement yet.
+- **Team:** 송호현 (product and UI) and 전경연 (infrastructure).
