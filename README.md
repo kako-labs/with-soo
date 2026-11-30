@@ -44,7 +44,7 @@ Operations, in short:
 
 - **Scaling.** Stateless functions that scale with traffic and a CDN for static files. Load test: 50 virtual users for 2 minutes reached 71 requests per second, with p95 484 ms and no function errors.
 - **CI/CD.** Every pull request runs type checks, lint, 134 tests (each on an in-memory Postgres with all migrations) and a build. A merge to `main` deploys to production and runs a smoke test.
-- **Monitoring.** A health endpoint that never wakes the database, a deep health check after every deploy, function logs, usage alerts, and Sentry error tracking that emails on every new issue. An uptime monitor is being switched on; [Operations](docs/OPERATIONS.md#monitoring) marks it pending until it is live.
+- **Monitoring.** A health endpoint that never wakes the database, a deep health check after every deploy, function logs and usage alerts. Sentry tracks errors and runs an uptime check every 5 minutes; both send an email for every new issue. See [Operations](docs/OPERATIONS.md#monitoring).
 - **Resilience.** Rate limits, idempotent writes and webhooks, instant rollback, additive-only migrations and scheduled database backups.
 
 Details: [Architecture](docs/ARCHITECTURE.md) · [Operations](docs/OPERATIONS.md).
