@@ -1,6 +1,6 @@
 # with soo — Operations
 
-How the service stays up, ships changes and is watched. Items are configured in this repository or in the Netlify / GitHub / Stripe dashboards as stated; anything not live yet is marked **(pending)**.
+How the service stays up, ships changes and is watched. Items are configured in this repository or in the Netlify / GitHub / Stripe / Sentry dashboards as stated; anything not live yet is marked **(pending)**.
 
 ## Scaling
 
@@ -27,7 +27,7 @@ There are no per-PR preview deploys: Netlify builds private organization reposit
 
 | Signal | Setup |
 |---|---|
-| Uptime | `GET /api/health` returns `{ ok, version, time }` without touching the database, so polling never wakes it. **(pending)** a Sentry uptime monitor polling it every 5 minutes; a failure opens a Sentry issue, which sends an email |
+| Uptime | `GET /api/health` returns `{ ok, version, time }` without touching the database, so polling never wakes it. A Sentry uptime monitor (live since 2026-12-01) calls it every 5 minutes and expects a 2xx response within 10 seconds (checks usually wake a cold function, which takes about 3 seconds). After 3 failures in a row (15 minutes down) it opens an issue in `with-soo` (environment `production`), and the alert **Email on every new issue** sends an email |
 | Deep health | `GET /api/health?deep=1` with header `x-health-token` checks the database and Blobs (`503` with `failed: [...]` when one is down). Run it after every deploy, not on a timer: it wakes the database |
 | Errors | Sentry project `with-soo` (organization `dayink`) for server and browser errors (`instrumentation.ts`, `instrumentation-client.ts`), live since 2026-12-01. `SENTRY_DSN` / `NEXT_PUBLIC_SENTRY_DSN` are set for the production context only. 10% of requests are traced. The alert **Email on every new issue** sends an email for each new issue. Browser stack traces stay minified until source maps are uploaded. Signed-out visits are not logged as errors |
 | Logs | Netlify function logs, kept 24 h on the Free plan |
@@ -39,7 +39,7 @@ Dashboard links are for the project `with-soo` in the team `jeongyeongyeon` (pat
 
 | Question | Where, and what good looks like |
 |---|---|
-| Is the site up? | `curl https://with-soo.netlify.app/api/health` → `200 {"ok":true,...}` · Sentry uptime monitor **(pending)** |
+| Is the site up? | `curl https://with-soo.netlify.app/api/health` → `200 {"ok":true,...}` · the Sentry uptime monitor for `/api/health` shows each check |
 | Which version is live? | [Deploys](https://app.netlify.com/projects/with-soo/deploys) shows the latest `main` commit as **Live**. (`version` in `/api/health` reads `COMMIT_REF`, which CLI deploys do not set, so it shows `dev` for now) |
 | Are the database and photo store reachable? | `curl -H "x-health-token: $HEALTH_TOKEN" "https://with-soo.netlify.app/api/health?deep=1"` → `checks.database` and `checks.blobs` are `ok` |
 | Does the main flow work end to end? | `npm run smoke` (or `node scripts/smoke.mjs https://with-soo.netlify.app`) → every step `ok`: health, Identity, demo start, fan app, photo wall, studio, leave demo. It starts a demo, so it wakes the database |
