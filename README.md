@@ -8,13 +8,15 @@ Entry for **Extriver Hack the Audience 2026**. Creator: **LOVE SOO**. Built from
 
 **Live:** <https://with-soo.netlify.app>. Press **Try the demo, no account needed**, or sign in with Google.
 
+**Demo video (2:52):** <https://youtu.be/DHpnxmKUonA>
+
 | Read | What it covers |
 |---|---|
 | [Audience research](docs/AUDIENCE.md) | What Soo makes and says, what her fans write, and how each finding shaped the product |
 | [Business model](docs/BUSINESS.md) | Who pays and why, pricing, unit economics, costs, growth loop, competitors, risks |
 | [Architecture](docs/ARCHITECTURE.md) | System, data model, demo sandboxes, photo privacy, security |
 | [Operations (DevOps)](docs/OPERATIONS.md) | Scaling, CI/CD, monitoring, resilience, maintenance, limits |
-| [Demo video script](docs/DEMO_VIDEO.md) | The 3-minute walkthrough, shot by shot |
+| [Demo video](docs/DEMO_VIDEO.md) | The 2:52 video: link, chapters and how it was made |
 | [Changelog](docs/CHANGELOG.md) | Production deploys |
 
 한국어 안내: [README.ko.md](README.ko.md) · 인계 메모: [HANDOFF.md](HANDOFF.md)
@@ -104,4 +106,4 @@ For the team: `netlify link` (choose `with-soo`) loads the project's test keys i
 - **Food and scene photos:** [Unsplash](https://unsplash.com/license).
 - **Fonts:** DM Sans and DM Serif Display ([SIL Open Font License](https://openfontlicense.org/)).
 - **Shop links** in prep lists are placeholder searches tagged `utm_source=withsoo`. There is no affiliate agreement yet.
-- **Team:** 송호현 (product and UI) and 전경연 (infrastructure).
+- **Team:** Hohyeon Song (product and UI) and Gyeongyeon Jeon (infrastructure).
