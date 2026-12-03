@@ -101,9 +101,13 @@ For the team: `netlify link` (choose `with-soo`) loads the project's test keys i
 
 ## Credits and content use
 
-- **Photos of Soo:** thumbnails from LOVE SOO's official YouTube videos (`pIykyhR2Jgs`, `uSPjNhQhY2w`, `oc43LS9lqLE`), used in this hackathon entry as permitted by the organizers. This is why the repository is private.
+- **Photos of Soo:** thumbnails from LOVE SOO's official YouTube videos (`pIykyhR2Jgs`, `uSPjNhQhY2w`, `oc43LS9lqLE`), used in this hackathon entry as permitted by the organizers.
 - **Sample community:** the fans, their words and the lounge conversation are fictional and marked **Sample** in the app. Their 112 photos are from [Pexels](https://www.pexels.com/license/).
 - **Food and scene photos:** [Unsplash](https://unsplash.com/license).
 - **Fonts:** DM Sans and DM Serif Display ([SIL Open Font License](https://openfontlicense.org/)).
 - **Shop links** in prep lists are placeholder searches tagged `utm_source=withsoo`. There is no affiliate agreement yet.
 - **Team:** Hohyeon Song (product and UI) and Gyeongyeon Jeon (infrastructure).
+
+## License
+
+The code is under the [MIT License](LICENSE). The photos, thumbnails and fonts listed above are not covered by it: they keep the terms given for each.
