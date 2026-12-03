@@ -8,18 +8,20 @@ Entry for **Extriver Hack the Audience 2026**. Creator: **LOVE SOO**. Built from
 
 **Live:** <https://with-soo.netlify.app>. Press **Try the demo, no account needed**, or sign in with Google.
 
-**Demo video (2:52):** <https://youtu.be/DHpnxmKUonA>
+## Submission at a glance
 
-| Read | What it covers |
+| Item | Where |
 |---|---|
-| [Audience research](docs/AUDIENCE.md) | What Soo makes and says, what her fans write, and how each finding shaped the product |
-| [Business model](docs/BUSINESS.md) | Who pays and why, pricing, unit economics, costs, growth loop, competitors, risks |
-| [Architecture](docs/ARCHITECTURE.md) | System, data model, demo sandboxes, photo privacy, security |
-| [Operations (DevOps)](docs/OPERATIONS.md) | Scaling, CI/CD, monitoring, resilience, maintenance, limits |
-| [Demo video](docs/DEMO_VIDEO.md) | The 2:52 video: link, chapters and how it was made |
-| [Changelog](docs/CHANGELOG.md) | Production deploys |
+| Working prototype | <https://with-soo.netlify.app>, walked through in the [five-minute tour](#a-five-minute-tour) below |
+| Demo video (2:52) | <https://youtu.be/DHpnxmKUonA>. Chapters and how it was made: [Demo video](docs/DEMO_VIDEO.md) |
+| Pitch deck (12 slides, PDF) | [with-soo-pitch-deck.pdf](docs/with-soo-pitch-deck.pdf) |
+| Audience research | [Audience research](docs/AUDIENCE.md): what Soo makes and says, what her fans write, and how each finding shaped the product |
+| Business model | [Business model](docs/BUSINESS.md): who pays and why, pricing, unit economics, costs, growth loop, competitors, risks |
+| Technical docs | [Architecture](docs/ARCHITECTURE.md): system, data model, demo sandboxes, photo privacy, security. [Operations (DevOps)](docs/OPERATIONS.md): scaling, CI/CD, monitoring, resilience, maintenance, limits |
+| Source code | This repository, under the MIT License ([License](#license)). It [runs locally](#run-it-locally) with no accounts or keys |
+| Creator | LOVE SOO ([YouTube](https://www.youtube.com/@lovesoostrong)) |
 
-한국어 안내: [README.ko.md](README.ko.md) · 인계 메모: [HANDOFF.md](HANDOFF.md)
+Also: [Changelog](docs/CHANGELOG.md) (production deploys) · 한국어 안내: [README.ko.md](README.ko.md) · 인계 메모: [HANDOFF.md](HANDOFF.md)
 
 ## A five-minute tour
 

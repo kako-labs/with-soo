@@ -8,6 +8,7 @@ Extriver Hack the Audience 2026 출품작. Netlify에서 운영합니다.
 - 라이선스: 코드는 [MIT](LICENSE). 사진, 썸네일, 글꼴은 [README.md](README.md#credits-and-content-use)의 출처별 조건을 따릅니다.
 - 운영 주소: <https://with-soo.netlify.app>
 - 데모 영상(2분 52초): <https://youtu.be/DHpnxmKUonA>
+- 피치 덱(12장, PDF): [`docs/with-soo-pitch-deck.pdf`](docs/with-soo-pitch-deck.pdf)
 - 구조: [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) · 운영(DevOps)·모니터링: [`docs/OPERATIONS.md`](docs/OPERATIONS.md) · 인계: [`HANDOFF.md`](HANDOFF.md) · 배포 기록: [`docs/CHANGELOG.md`](docs/CHANGELOG.md)
 - 인프라 설계: [`docs/superpowers/specs/2026-11-29-netlify-infra-design.md`](docs/superpowers/specs/2026-11-29-netlify-infra-design.md)
 
