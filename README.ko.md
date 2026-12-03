@@ -4,7 +4,8 @@ LOVE SOO 팬이 SOO가 한 일을 같이 해 보고, 사진을 올리고, SOO의
 Extriver Hack the Audience 2026 출품작. Netlify에서 운영합니다.
 
 - English (심사위원용): [README.md](README.md) · 팬 조사: [`docs/AUDIENCE.md`](docs/AUDIENCE.md) · 비즈니스 모델: [`docs/BUSINESS.md`](docs/BUSINESS.md) · 데모 영상 안내: [`docs/DEMO_VIDEO.md`](docs/DEMO_VIDEO.md)
-- 설계·조사 문서: [kako-labs/extriver-hackathon](https://github.com/kako-labs/extriver-hackathon)
+- 설계·조사 문서: [kako-labs/extriver-hackathon](https://github.com/kako-labs/extriver-hackathon) (비공개)
+- 라이선스: 코드는 [MIT](LICENSE). 사진, 썸네일, 글꼴은 [README.md](README.md#credits-and-content-use)의 출처별 조건을 따릅니다.
 - 운영 주소: <https://with-soo.netlify.app>
 - 데모 영상(2분 52초): <https://youtu.be/DHpnxmKUonA>
 - 구조: [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) · 운영(DevOps)·모니터링: [`docs/OPERATIONS.md`](docs/OPERATIONS.md) · 인계: [`HANDOFF.md`](HANDOFF.md) · 배포 기록: [`docs/CHANGELOG.md`](docs/CHANGELOG.md)
